@@ -217,6 +217,7 @@ Version 1 is a single research version, but its internal history is a sequence o
 
 ## 5. Comprehensive Version Progression Log
 
+
 ### Version 1 — Foundation & Initial Architecture (`in_progress`)
 
 **Created:** 2026-12-26  
@@ -242,6 +243,7 @@ Version 1 is a single research version, but its internal history is a sequence o
 - Run live-server L3 tests for claimed deployments, including anti-cheat behavior.
 - Run live proxy and Microsoft-account authentication tests.
 - Run a production-router Tier 0 benchmark with the real recorder and required control packets at 50+ bots, with repeated long soak cycles and separate RSS/heap/external measurements.
+- **Version 1** (2026-12-26): Completed. (Active development advanced to Version 2).
 
 ---
 

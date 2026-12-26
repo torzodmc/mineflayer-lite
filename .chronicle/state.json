@@ -1,19 +1,27 @@
 {
   "created_at": "2026-11-09T18:01:15.936437Z",
-  "last_updated": "2026-12-26T15:58:15.509364Z",
+  "last_updated": "2026-12-26T16:22:22.175038Z",
   "active_project": "mineflayer-lite",
   "projects": {
     "mineflayer-lite": {
       "created_at": "2026-12-26T15:58:15.508963Z",
       "workspace_root": "E:\\mineflayer\\mineflayer-lite",
-      "active_version": 1,
+      "active_version": 2,
       "versions": [
         {
           "version": 1,
           "title": "Foundation & Initial Architecture",
           "file": "versions/v1.md",
+          "status": "completed",
+          "created_at": "2026-12-26T15:58:15.508986Z",
+          "completed_at": "2026-12-26T16:22:22.154017Z"
+        },
+        {
+          "version": 2,
+          "title": "Milestone 2",
+          "file": "versions/v2.md",
           "status": "in_progress",
-          "created_at": "2026-12-26T15:58:15.508986Z"
+          "created_at": "2026-12-26T16:22:22.173596Z"
         }
       ],
       "discoveries": []
