@@ -24,6 +24,7 @@ import { Tier0ControlPlane, type ResourcePackPolicy } from '../tier0/control-pla
 import { WriteArbiter } from '../tier0/write-arbiter.js'
 import { OutboundRateLimiter, type OutboundRateLimitConfig } from '../tier0/rate-limiter.js'
 import { Tier0ChatService, type ChatSigningContext } from '../tier0/chat-service.js'
+import { FlightRecorder, type FlightRecorderOptions } from '../diagnostics/flight-recorder.js'
 import { PassiveStateRecorder } from '../recorder/state-recorder.js'
 import type { EntityRecordMode } from '../recorder/entity-store.js'
 import type { ChunkStore, ChunkStoreOptions } from '../recorder/types.js'
@@ -96,6 +97,7 @@ export interface ConnectOptions {
   readonly maxInFlightBytes?: number
   readonly crashCloseWindowPolicy?: 'none' | 'close-once-if-owned'
   readonly rateLimit?: OutboundRateLimitConfig | OutboundRateLimiter
+  readonly flightRecorder?: FlightRecorderOptions | FlightRecorder
 }
 
 export interface Tier2HandoffDriver {
@@ -121,6 +123,7 @@ export interface LiteBot {
   readonly chatService: Tier0ChatService
   readonly scopeManager: ScopeManager
   readonly handoff: HandoffManager
+  readonly flightRecorder?: FlightRecorder
   readonly quarantineReason: QuarantineReason | null
   respawn(options?: { signal?: AbortSignal }): Promise<WriteReceipt>
   intercept(options: InterceptOptions): Promise<MountHandle<InterceptorHandle>>
@@ -150,6 +153,7 @@ export class LiteBotImpl implements LiteBot {
   readonly chatService: Tier0ChatService
   readonly scopeManager: ScopeManager
   readonly handoff: HandoffManager
+  readonly flightRecorder?: FlightRecorder
 
   private readonly rawClient: LiteNmpClientInstance
   private readonly supervisor: ConnectionSupervisor
@@ -182,6 +186,7 @@ export class LiteBotImpl implements LiteBot {
     arbiter: WriteArbiter
     controlPlane: Tier0ControlPlane
     chatService: Tier0ChatService
+    flightRecorder?: FlightRecorder
     earlySelfEntityId: number
   }) {
     this.botId = args.botId
@@ -195,6 +200,7 @@ export class LiteBotImpl implements LiteBot {
     this.arbiter = args.arbiter
     this.controlPlane = args.controlPlane
     this.chatService = args.chatService
+    this.flightRecorder = args.flightRecorder
     this.selfEntityId = args.earlySelfEntityId
 
     this.events = {
@@ -281,6 +287,7 @@ export class LiteBotImpl implements LiteBot {
       arbiter: WriteArbiter
       controlPlane: Tier0ControlPlane
       chatService: Tier0ChatService
+      flightRecorder?: FlightRecorder
       selfEntityId: number
       cleanupTemp(): void
     }
@@ -316,6 +323,18 @@ export class LiteBotImpl implements LiteBot {
           memoryLedger: ledger,
           botId,
         })
+        const flightRecorder =
+          options.flightRecorder instanceof FlightRecorder
+            ? options.flightRecorder
+            : options.flightRecorder
+              ? new FlightRecorder({
+                  ...options.flightRecorder,
+                  botId,
+                  epoch,
+                  version: options.version,
+                  protocolVersion: rawClient.schemaIdentity.protocolVersion,
+                })
+              : undefined
         const rateLimiter =
           options.rateLimit instanceof OutboundRateLimiter
             ? options.rateLimit
@@ -326,7 +345,10 @@ export class LiteBotImpl implements LiteBot {
           epoch,
           sink: rawClient,
           rateLimiter,
-          onAccepted: (entry) => recorder.recordOutboundAccepted(entry),
+          onAccepted: (entry) => {
+            recorder.recordOutboundAccepted(entry)
+            flightRecorder?.recordOutbound(entry)
+          },
         })
         const controlPlane = new Tier0ControlPlane({
           version: options.version,
@@ -350,6 +372,7 @@ export class LiteBotImpl implements LiteBot {
           arbiter,
           controlPlane,
           chatService,
+          flightRecorder,
           selfEntityId: 0,
           cleanupTemp: () => {
             rawClient.removeListener('tier0:record', onRecord)
@@ -363,7 +386,16 @@ export class LiteBotImpl implements LiteBot {
         }
         const onRecord = (rec: Tier0Record) => {
           try {
+            flightRecorder?.recordInbound(rec)
             if (rec.kind === 'PACKET') {
+              if (
+                rec.frame.name === 'kick_disconnect' &&
+                flightRecorder &&
+                flightRecorder.dumpDir &&
+                flightRecorder.autoDumpOn.has('kick')
+              ) {
+                void flightRecorder.writeDumpFile('kick').catch(() => {})
+              }
               recorder.recordInbound(
                 {
                   epoch: rec.frame.epoch,
@@ -413,6 +445,7 @@ export class LiteBotImpl implements LiteBot {
         arbiter: t0.arbiter,
         controlPlane: t0.controlPlane,
         chatService: t0.chatService,
+        flightRecorder: t0.flightRecorder,
         earlySelfEntityId: t0.selfEntityId,
       })
       boundBot = bot

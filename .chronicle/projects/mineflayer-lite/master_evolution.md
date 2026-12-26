@@ -212,10 +212,14 @@ Version 1 is a single research version, but its internal history is a sequence o
 | Implicit direct proxy fallback | V1 | RETIRED in V1 | Not allowed. Direct fallback is explicit user policy only. | Rationale: “Never silently fall back from a requested proxy to direct TCP.” |
 | General 1.21.5–26.1 component-bearing clicks | V1 | MODIFIED in V5 (PARTIAL — VERIFIED PRIMITIVES + FAIL-CLOSED COMPLEX) | `Crc32cHashedSlotAdapter` (`src/tier1/hashed-slot.ts`) + Tier 2 `window_click` adapter (`src/tier2/mineflayer-adapters.ts`) implement RFC 3720 Castagnoli CRC32C + Mojang `HashOps` tags (`1..19`, little-endian Guava layout, sorted `MAP_ENTRY_ORDER`) for absent cursors (`undefined`), plain stacks, pre-hashed components, and primitive/unit/text components across `1.21.5`, `1.21.11`, and `26.1`. Unmapped complex component codecs remain fail-closed (`MissingHashAdapterError`) until confirmed against a vanilla server JAR in L3. | Implemented in V5 Task 31 honoring the Hard Safety Rule (never guess unverified complex component codecs). |
 | 5–15 MB/bot and 50+ bots target | V1 | MODIFIED in V5 (MEASURED LOCAL `C16`) | `scripts/benchmark-50bots.mjs` (`benchmarks/v5-capacity-report.md`) measured 50 simultaneous real `LiteBot` connections on `1.21.4` (`PreProtodefRouter` + `PassiveStateRecorder` + 9 chunks/bot) in `6.64s`: `382.08 MB` total process RSS including in-process loopback server (`~7.64 MB/bot` gross, `heapUsed = 89.06 MB`, `arrayBuffers = 43.84 MB`), cold Worker hydration `744–851 ms`. Live external server & full proxy fleet remain L3 (`G7`). | Measured honestly in V5 Task 30; cold dedicated Workers confirmed fast enough without shared warm pools. |
+| Outbound token-bucket rate limiter & pacing | V7 | ACTIVE | `OutboundRateLimiter` (`src/tier0/rate-limiter.ts`) wired into `WriteArbiter.submitApplication` strictly after state/lease fencing with unconditional `RESERVED_PACKETS` Tier 0 liveness bypass; `planSmoothLookPath` & `samplePacedDelayMs` (`src/tier1/pacing.ts`). | Added in V7 (`V2-G01`) to protect fleets from outbound bursts without ever starving keep-alive/tick liveness. |
+| Content-addressed `SharedChunkPool` | V7 | ACTIVE | `SharedChunkPool` & `BotSharedChunkView` (`src/recorder/shared-chunk-store.ts`) deduplicate identical `map_chunk` payloads via SHA-256 across clustered bots with refcounting, pinned LRU eviction, and strictly isolated per-bot `orderedDeltas`. | Added in V7 (`V2-G02`); 50-bot benchmark measured 98.0% chunk payload deduplication (`25` unique bases across `1,250` column refs). |
+| `.mflite` Flight Recorder & offline replay | V7 | ACTIVE | Bounded ring-buffer `FlightRecorder` (`src/diagnostics/flight-recorder.ts`) with hard byte/entry caps, secret redaction, atomic gzipped SHA-256 `.mflite` dumps, and deterministic `replayFlightIntoVirtualClient` (`src/diagnostics/flight-replay.ts`). | Added in V7 (`V2-G03`) for offline post-mortem debugging of kicks and desyncs. |
 
 ---
 
 ## 5. Comprehensive Version Progression Log
+
 
 
 
@@ -287,6 +291,13 @@ Version 1 is a single research version, but its internal history is a sequence o
 - **Version 4** (2026-12-26): Completed. (Active development advanced to Version 5).
 - **Version 5** (2026-12-26): Completed. (Active development advanced to Version 6).
 - **Version 6** (2026-12-26): Completed. (Active development advanced to Version 7).
+
+### Version 7 (`v1.1.0`) — Tier 0 Safety Guardrails, Shared Chunks & `.mflite` Flight Recorder (`completed`)
+
+**Created:** 2026-12-26 | **Completed:** 2026-12-27  
+**Deliverables:** `src/tier0/rate-limiter.ts` (`OutboundRateLimiter`, liveness-exempt), `src/tier1/pacing.ts`, `src/recorder/shared-chunk-store.ts` (`SharedChunkPool` with SHA-256 dedup & isolated per-bot deltas), `src/diagnostics/{flight-recorder,flight-replay}.ts` (`.mflite` bounded ring dumps + offline replay), `scripts/benchmark-shared-chunks.mjs`, `benchmarks/v7-shared-chunk-report.md`.  
+**Verification:** `npm run build && npm run typecheck && npm test` **81/81 PASS** (76 `v1.0.0` + 5 V7 L1/L2 tests covering `V2-G01`–`V2-G03`); 50-bot benchmark achieved 98.0% chunk deduplication (`25` unique bases across `1,250` column refs).
+- **Version 7** (2026-12-26): Completed. (Active development advanced to Version 8).
 
 ---
 
