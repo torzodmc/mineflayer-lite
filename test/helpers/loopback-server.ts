@@ -27,6 +27,7 @@ export class LoopbackMcServer {
   private readonly holdConfig: boolean
   private configGateResolvers = new Map<string, () => void>()
   private joinCounter = 0
+  private readonly listeningPromise: Promise<void>
 
   constructor(options: LoopbackServerOptions) {
     this.version = options.version
@@ -39,6 +40,10 @@ export class LoopbackMcServer {
       port: 0,
       version: options.version,
       keepAlive: false,
+      hideErrors: true,
+      errorHandler: (client: mc.Client) => {
+        ;(client as unknown as { socket?: { destroy(): void } }).socket?.destroy()
+      },
       compressionThreshold: options.compressionThreshold ?? 256,
       beforeLogin: (client) => {
         const idx = (++this.joinCounter).toString(16).padStart(12, '0')
@@ -46,6 +51,19 @@ export class LoopbackMcServer {
         this.instrumentClient(client as unknown as mc.ServerClient)
       },
     } as mc.ServerOptions)
+
+    this.listeningPromise = new Promise<void>((resolve) => {
+      this.server.once('listening', resolve)
+    })
+
+    ;(this.server as unknown as NodeJS.EventEmitter).on('connection', (client: mc.ServerClient) => {
+      // Support 1.20.5+ transfer handshake intent 3 (stock NMP server handshake.js only checks nextState === 2!)
+      client.once('set_protocol', (p: { nextState?: number }) => {
+        if (p?.nextState === 3) {
+          client.state = mc.states.LOGIN
+        }
+      })
+    })
 
     this.server.on('playerJoin', (client) => {
       this.clients.set(client.username, client)
@@ -87,7 +105,7 @@ export class LoopbackMcServer {
   }
 
   async start(): Promise<number> {
-    await new Promise<void>((resolve) => this.server.once('listening', resolve))
+    await this.listeningPromise
     const sockServer = (this.server as unknown as { socketServer: { address(): { port: number } } }).socketServer
     this.port = sockServer.address().port
     return this.port
@@ -187,13 +205,22 @@ export class LoopbackMcServer {
   }
 
   async close(): Promise<void> {
+    const rawClients = Object.values((this.server as unknown as { clients?: Record<string, { socket?: { destroy(): void }; closeTimer?: NodeJS.Timeout }> }).clients ?? {})
+    for (const c of rawClients) {
+      if (c.closeTimer) clearTimeout(c.closeTimer)
+      c.socket?.destroy()
+    }
     for (const c of this.clients.values()) {
-      c.end('serverClosed')
+      ;(c as unknown as { socket?: { destroy(): void } }).socket?.destroy()
     }
     this.clients.clear()
     await new Promise<void>((resolve) => {
-      ;(this.server as unknown as NodeJS.EventEmitter).once('close', resolve)
-      this.server.close()
+      const sockServer = (this.server as unknown as { socketServer?: { close(cb: () => void): void } }).socketServer
+      if (!sockServer) {
+        resolve()
+        return
+      }
+      sockServer.close(() => resolve())
     })
   }
 }
