@@ -1,6 +1,6 @@
 {
   "name": "mineflayer-lite",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "3-tier lazy-hydration Minecraft Java Edition bot framework built on node-minecraft-protocol and worker_threads",
   "type": "module",
   "engines": {
@@ -35,7 +35,7 @@
     "test:l3": "tsc -p tsconfig.test.json && node --test --test-concurrency=1 \"dist-test/test/l3/**/*.test.js\"",
     "test:pkg": "tsc -p tsconfig.test.json && node --test --test-concurrency=1 \"dist-test/test/packaging/**/*.test.js\"",
     "test": "tsc -p tsconfig.test.json && node --test --test-concurrency=2 \"dist-test/test/l1/**/*.test.js\" \"dist-test/test/l2/**/*.test.js\"",
-    "check:package": "npm run build && npm run typecheck && npm test && npm pack --dry-run",
+    "check:package": "npm run build && npm run typecheck && npm test && npm run test:pkg && node scripts/check-package.mjs",
     "prepack": "npm run build"
   },
   "dependencies": {

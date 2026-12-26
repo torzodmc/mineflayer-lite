@@ -1,5 +1,5 @@
 export const PACKAGE_NAME = 'mineflayer-lite' as const
-export const PACKAGE_VERSION = '0.5.0' as const
+export const PACKAGE_VERSION = '1.0.0' as const
 
 export * from './core/types.js'
 export * from './core/errors.js'

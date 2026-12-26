@@ -196,7 +196,7 @@ Version 1 is a single research version, but its internal history is a sequence o
 | Plugin hydration queue | V1 | MODIFIED in V4 (ACTIVE) | Implemented pre-replay trusted `PluginLoader` (`KNOWN_PLUGIN_ORDER`, exact semver & SHA-256 integrity, `trustedRoots`, HawkEye `dedicatedIsolate` enforcement, CJS/ESM/dual normalization, `awaitInjectionAndAssertProviders`, and `guardLatePluginLoad`). | Implemented and verified in V4 (`P01`, `P02`, `P06`, `P09`, `I07`) with real `mineflayer-pathfinder@2.4.5`. |
 | Tier 1 scoped modules and API | V1 | MODIFIED in V3 (ACTIVE) | Implemented `ScopedClientProxyImpl`, `ScopeManager` (synchronous `onUnmounted`, generation-fenced pause/resume, non-resurrectable timers, hostile-thenable containment), zero-dep JSON/NBT component parsers, Chat/Chest/Respawn/Activity/Interceptor modules, and `LiteBot` facade with zero `mineflayer` import. | Completed V3 implementation (Tasks 13–16, 20) verifying `U01`–`U05`, `U12`–`U13`, `I05`, `I14`, and `G2`. General `1.21.5+` component clicks remain blocked until V5 CRC32C tests pass. |
 | Proxy/auth transport coordinator | V1 | MODIFIED in V3 (ACTIVE) | Implemented `proxy-uri.ts`, `srv-planner.ts` (RFC 2782), `raw-tunnel.ts` (`socks@2.8.11` + HTTP CONNECT), `auth-router.ts` (`ProxyAgent` + isolated `profilesFolder` + serialized lock + fail-closed `fetchImpl`), and `ConnectionSupervisor` (watchdog, attempt fencing, `transferTo` intent `3`, bounded teardown). | Completed V3 implementation (Tasks 17–19) verifying `U10`, `U11`, `I15`, and Review Focus #8 with zero direct fallback on proxy failure. |
-| Packaging and test architecture | V1 | ACTIVE | ESM-only, Node >=22, `tsc` + NodeNext, exact pins, compiled Worker via `new URL('./worker-entry.js', import.meta.url)`, explicit `.ts` worker/loaders for tsx/ts-node, packed-consumer tests, L1/L2/L3 matrix. | Established to avoid dual-build and worker-entry pitfalls; not implemented in V1. |
+| Packaging and test architecture | V1 | MODIFIED in V6 (ACTIVE) | Implemented ESM-only Node `>=22` `tsc` + NodeNext package (`v1.0.0`), `scripts/check-package.mjs`, `test/packaging/package-validation.test.ts` (`Pkg P01`–`Pkg P07`), opt-in L3 harnesses (`test/l3/*` with explicit `NOT_PROVISIONED`), `.github/workflows/ci.yml`, `README.md`, `LICENSE`, and `docs/COMPATIBILITY_MATRIX.md` (`G8`, `G9`). | Completed and verified in V6 (`76/76` L1/L2, `4/4` Pkg P01–P07, `2/2` L3 `NOT_PROVISIONED`, reproducible `137`-file tarball). |
 | Benchmark harness and artifacts | V1 | ACTIVE | Original A (12 scenarios), default-NMP addendum (3 scenarios), Worker B (5 cycles), validators, summary scripts, raw JSON/CSV/stdout artifacts. | Created to test memory, zero-parse bypass, and Worker hydration/termination. All runnable workloads passed; RSS reclamation failed. |
 | Raw whole-epoch journal | V1 | RETIRED in V1 | No longer used. Replaced by bounded checkpoint + ordered tail. | Rationale: “Use compact checkpoints, bounded live tails, periodic checkpoint advancement, and accepted-output reducers. Unknown mandatory state forces incomplete/quarantine rather than silent truncation.” |
 | Direct `createClient({stream})` Option B | V1 | RETIRED in V1 | No longer used. Replaced by Option A\*. | Rationale: “Direct Option B is rejected because `createClient({stream})` still writes `set_protocol(nextState:2)` and `login_start`, which are invalid on an established PLAY session.” |
@@ -216,6 +216,7 @@ Version 1 is a single research version, but its internal history is a sequence o
 ---
 
 ## 5. Comprehensive Version Progression Log
+
 
 
 
@@ -275,9 +276,17 @@ Version 1 is a single research version, but its internal history is a sequence o
 **Created:** 2026-12-26 | **Completed:** 2026-12-26  
 **Deliverables:** `src/bot/bot-pool.ts` (`BotPoolImpl` with `maxConcurrentWorkers`, FIFO/priority scheduler, backpressure, cancellation phases, idle TTL dehydration); `src/tier1/hashed-slot.ts` (`crc32cSignedInt32`, `hashOpsCrc32c`, `Crc32cHashedSlotAdapter`) & Tier 2 `window_click` adapter; `compact-all` entity reducer unlocked + folded replay (`U5`); signed-chat continuation (`U13`/`U16`); `docs/upstream-nmp-hook-rfc.md`; `scripts/benchmark-50bots.mjs` & `benchmarks/v5-capacity-report.md` (`C16`).  
 **Verification:** `node scripts/benchmark-50bots.mjs` (`N=50` on `1.21.4`, `382.08 MB` total RSS incl. server, `744–851 ms` cold hydrate); `npm run build` exit 0; `npm test` **76/76 PASS** (67 V2–V4 + 9 V5 tests covering `G6`, `I16`, `I17`, `U5`, `U13`/`U16`, CRC32C `HashedSlot`).
+- **Version 5** (2026-12-26): Completed. (Active development advanced to Version 6).
+
+### Version 6 (`v1.0.0`) — L3 Harnesses, Packaging (`Pkg P01`–`P07`), CI & Honest Release (`completed`)
+
+**Created:** 2026-12-26 | **Completed:** 2026-12-27  
+**Deliverables:** Opt-in L3 real-server & live proxy/Microsoft-auth harnesses (`test/l3/*` with explicit `NOT_PROVISIONED`); `scripts/check-package.mjs` & `test/packaging/package-validation.test.ts` (`Pkg P01`–`Pkg P07` incl. fresh consumer MC `26.1` tarball smoke & NodeNext TS type check); `.github/workflows/ci.yml`; `README.md`, `LICENSE`, `docs/COMPATIBILITY_MATRIX.md` (`G9` honest claim audit); `mineflayer-lite@1.0.0`.  
+**Verification:** `npm run check:package` + `npm run test:l3` exit 0 (`76/76` L1/L2 PASS, `4/4` Pkg P01–P07 PASS, reproducible `137`-file tarball SHA-256 `68a6928727c74152486ffd6bccbafac82c20d9f4bbe5724eddfcc7173244163b`, `2/2` L3 explicit `NOT_PROVISIONED`, `39/39` parent `dist/` files verified zero runtime `mineflayer`/`prismarine-chat` import, `0` secrets).
 - **Version 3** (2026-12-26): Completed. (Active development advanced to Version 4).
 - **Version 4** (2026-12-26): Completed. (Active development advanced to Version 5).
 - **Version 5** (2026-12-26): Completed. (Active development advanced to Version 6).
+- **Version 6** (2026-12-26): Completed. (Active development advanced to Version 7).
 
 ---
 
