@@ -1,5 +1,5 @@
 export const PACKAGE_NAME = 'mineflayer-lite' as const
-export const PACKAGE_VERSION = '0.4.0' as const
+export const PACKAGE_VERSION = '0.5.0' as const
 
 export * from './core/types.js'
 export * from './core/errors.js'
@@ -39,6 +39,7 @@ export * from './transport/auth-router.js'
 export * from './transport/connection-supervisor.js'
 
 export * from './bot/lite-bot.js'
+export * from './bot/bot-pool.js'
 export * from './tier2/protocol.js'
 export * from './tier2/launch-spec.js'
 export * from './tier2/handoff-manager.js'

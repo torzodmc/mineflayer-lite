@@ -210,12 +210,13 @@ Version 1 is a single research version, but its internal history is a sequence o
 | Reduced-Mineflayer “Tier 1.5” as replacement for raw Tier 1 | V1 | RETIRED in V1 | Not adopted as a replacement. Selective internal bodies may be useful for API experiments, but eager Mineflayer imports remain. | Rationale: “Selective internal bodies can be useful for API experiments, but eager Mineflayer imports remain. It does not supersede the raw Tier 0/Tier 1 design.” |
 | Dual CJS/ESM packaging | V1 | RETIRED in V1 | Not adopted without new evidence. ESM-only Node >=22 is the baseline. | Rationale: “Do not bundle a dual CJS/ESM build without new evidence.” |
 | Implicit direct proxy fallback | V1 | RETIRED in V1 | Not allowed. Direct fallback is explicit user policy only. | Rationale: “Never silently fall back from a requested proxy to direct TCP.” |
-| General 1.21.5–26.1 component-bearing clicks | V1 | ACTIVE (release-blocked) | Tier 1 chests remain observation/close-only until `HashedSlot` CRC32C known-answer tests pass. | Rationale: “CRC32C canonical input remains unverified: general component clicks are a **release blocker**.” |
-| 5–15 MB/bot and 50+ bots target | V1 | ACTIVE (unproven) | Not demonstrated. Maximum measured fleet was 25; no production recorder, plugins, proxy fleet, or 50-bot run occurred. | Remains a mission target and empirical gate, not a claim. |
+| General 1.21.5–26.1 component-bearing clicks | V1 | MODIFIED in V5 (PARTIAL — VERIFIED PRIMITIVES + FAIL-CLOSED COMPLEX) | `Crc32cHashedSlotAdapter` (`src/tier1/hashed-slot.ts`) + Tier 2 `window_click` adapter (`src/tier2/mineflayer-adapters.ts`) implement RFC 3720 Castagnoli CRC32C + Mojang `HashOps` tags (`1..19`, little-endian Guava layout, sorted `MAP_ENTRY_ORDER`) for absent cursors (`undefined`), plain stacks, pre-hashed components, and primitive/unit/text components across `1.21.5`, `1.21.11`, and `26.1`. Unmapped complex component codecs remain fail-closed (`MissingHashAdapterError`) until confirmed against a vanilla server JAR in L3. | Implemented in V5 Task 31 honoring the Hard Safety Rule (never guess unverified complex component codecs). |
+| 5–15 MB/bot and 50+ bots target | V1 | MODIFIED in V5 (MEASURED LOCAL `C16`) | `scripts/benchmark-50bots.mjs` (`benchmarks/v5-capacity-report.md`) measured 50 simultaneous real `LiteBot` connections on `1.21.4` (`PreProtodefRouter` + `PassiveStateRecorder` + 9 chunks/bot) in `6.64s`: `382.08 MB` total process RSS including in-process loopback server (`~7.64 MB/bot` gross, `heapUsed = 89.06 MB`, `arrayBuffers = 43.84 MB`), cold Worker hydration `744–851 ms`. Live external server & full proxy fleet remain L3 (`G7`). | Measured honestly in V5 Task 30; cold dedicated Workers confirmed fast enough without shared warm pools. |
 
 ---
 
 ## 5. Comprehensive Version Progression Log
+
 
 
 
@@ -267,8 +268,16 @@ Version 1 is a single research version, but its internal history is a sequence o
 **Created:** 2026-12-26 | **Completed:** 2026-12-26  
 **Deliverables:** `src/tier2/*` (`protocol.ts`, `launch-spec.ts`, `virtual-nmp-client.ts`, `mineflayer-adapters.ts`, `replay-driver.ts`, `plugin-loader.ts`, `task-runner.ts`, `worker-entry.ts`, `handoff-manager.ts`), parent-safe `src/tasks.ts`, early pre-CONFIGURATION recorder attachment via `ConnectionSupervisor.onClientCreated`, and `LiteBot.hydrate()`/`dehydrate()` wiring.  
 **Verification:** `npm run build` exit 0; `npm test` **67/67 PASS** (53 V2+V3 + 14 V4 tests covering `G3`, `G4`, `G5`, `C01`–`C15`, `I06`–`I13`, `P01`–`P11` including real `mineflayer-pathfinder@2.4.5` A\* around recorded walls and crash/watchdog containment across `1.20.4`, `1.21.4`, `26.1`).
+- **Version 4** (2026-12-26): Completed. (Active development advanced to Version 5).
+
+### Version 5 — `BotPool`, 50-Bot Capacity Proof (`C16`) & Release-Blocker Unlocks (`completed`)
+
+**Created:** 2026-12-26 | **Completed:** 2026-12-26  
+**Deliverables:** `src/bot/bot-pool.ts` (`BotPoolImpl` with `maxConcurrentWorkers`, FIFO/priority scheduler, backpressure, cancellation phases, idle TTL dehydration); `src/tier1/hashed-slot.ts` (`crc32cSignedInt32`, `hashOpsCrc32c`, `Crc32cHashedSlotAdapter`) & Tier 2 `window_click` adapter; `compact-all` entity reducer unlocked + folded replay (`U5`); signed-chat continuation (`U13`/`U16`); `docs/upstream-nmp-hook-rfc.md`; `scripts/benchmark-50bots.mjs` & `benchmarks/v5-capacity-report.md` (`C16`).  
+**Verification:** `node scripts/benchmark-50bots.mjs` (`N=50` on `1.21.4`, `382.08 MB` total RSS incl. server, `744–851 ms` cold hydrate); `npm run build` exit 0; `npm test` **76/76 PASS** (67 V2–V4 + 9 V5 tests covering `G6`, `I16`, `I17`, `U5`, `U13`/`U16`, CRC32C `HashedSlot`).
 - **Version 3** (2026-12-26): Completed. (Active development advanced to Version 4).
 - **Version 4** (2026-12-26): Completed. (Active development advanced to Version 5).
+- **Version 5** (2026-12-26): Completed. (Active development advanced to Version 6).
 
 ---
 

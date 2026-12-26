@@ -55,8 +55,9 @@ test('Review Focus #1 (U1/U08): EntityRecorder clones entity_equipment bytes bef
   assert.equal(createHash('sha256').update(reconstructed).digest('hex'), expectedSha)
 })
 
-test('EntityRecorder tracks incarnations across ID reuse, scopes players-only, and gates compact-all until V5', () => {
-  assert.throws(() => new EntityRecorder('compact-all'), ProtocolCapabilityError)
+test('EntityRecorder tracks incarnations across ID reuse, scopes players-only, and allows compact-all in V5 unless explicitly disabled', () => {
+  assert.throws(() => new EntityRecorder('compact-all', { enableCompactAll: false }), ProtocolCapabilityError)
+  assert.doesNotThrow(() => new EntityRecorder('compact-all'))
 
   const rec = new EntityRecorder('players-only')
   rec.applyInbound(pkt('1', 'player_info'), { data: [{ uuid: 'player-uuid-1' }] })

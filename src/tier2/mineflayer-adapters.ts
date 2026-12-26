@@ -1,12 +1,14 @@
 import type { Bot, BotOptions } from 'mineflayer'
 import prismarineItem from 'prismarine-item'
 import { getProtocolCapabilities } from '../core/version-matrix.js'
+import { Crc32cHashedSlotAdapter, type LiteItemStack, type SlotHashAdapter } from '../tier1/hashed-slot.js'
 
 export interface ReplayAdapterOptions {
   readonly version: string
   readonly initialUseItemSequence?: number
   readonly initialSelectedSlot?: number | null
   readonly isReplaying: () => boolean
+  readonly hashAdapter?: SlotHashAdapter
 }
 
 export type AdapterPluginFn = (bot: Bot, options: BotOptions) => void
@@ -116,11 +118,46 @@ export function buildReplayAdapterPlugins(opts: ReplayAdapterOptions): Record<st
     void origSetTimeout
   }
 
+  const hashedSlotClickAdapter: AdapterPluginFn = (bot) => {
+    if (!caps.usesHashedSlots) return
+    const adapter = opts.hashAdapter ?? new Crc32cHashedSlotAdapter(opts.version)
+    const origWrite = bot._client.write.bind(bot._client)
+    const normalizeSlot = (raw: unknown): unknown => {
+      if (raw === undefined || raw === null) return undefined
+      const s = raw as { itemCount?: number; itemId?: number; components?: unknown[]; removeComponents?: unknown[] }
+      if (typeof s.itemCount !== 'number' || s.itemCount <= 0 || typeof s.itemId !== 'number') {
+        return undefined
+      }
+      return adapter.toWireClickSlot({
+        itemId: s.itemId,
+        itemCount: s.itemCount,
+        components: s.components,
+        removeComponents: s.removeComponents,
+      } satisfies LiteItemStack)
+    }
+
+    bot._client.write = ((name: string, params: Record<string, unknown>) => {
+      if (name === 'window_click' && params && typeof params === 'object') {
+        const next: Record<string, unknown> = { ...params }
+        next.cursorItem = normalizeSlot(params.cursorItem)
+        if (Array.isArray(params.changedSlots)) {
+          next.changedSlots = params.changedSlots.map((entry: { location?: number; item?: unknown }) => ({
+            location: entry.location,
+            item: normalizeSlot(entry.item),
+          }))
+        }
+        return origWrite(name, next)
+      }
+      return origWrite(name, params)
+    }) as typeof bot._client.write
+  }
+
   return {
     liteAdapterCursor: cursorAdapter,
     liteAdapterScoreboard: scoreboardAdapter,
     liteAdapterRespawnCopyMetadata: respawnCopyMetadataAdapter,
     liteAdapterProtocolLocal: protocolLocalAdapter,
+    liteAdapterHashedSlotClick: hashedSlotClickAdapter,
   }
 }
 

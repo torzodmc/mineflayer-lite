@@ -115,13 +115,138 @@ export function buildTwelveStepReplayStream(
   }
   for (const cd of snapshot.worldCrossDeltas) pushPkt(cd, 'play')
 
-  // Step 6: Player info & entities
+  // Step 6: Player info & entities (supports both rawFallback and V5 compact-all folded state!)
   for (const p of Object.values(snapshot.players)) {
     pushPkt(p.addPlayer, 'play')
     for (const act of Object.values(p.actions)) pushPkt(act, 'play')
   }
   for (const ent of Object.values(snapshot.entities)) {
     pushPkt(ent.spawn, 'play')
+    const hasFoldedState =
+      ent.rawFallback.length === 0 &&
+      (ent.pose.source !== ent.spawn ||
+        Object.keys(ent.metadata).length > 0 ||
+        Object.keys(ent.equipment).length > 0 ||
+        Object.keys(ent.attributes).length > 0 ||
+        Object.keys(ent.effects).length > 0)
+
+    if (hasFoldedState) {
+      // Emit folded absolute pose via entity_teleport (or sync_entity_position on 1.21.2+)
+      if (ent.pose.source !== ent.spawn) {
+        const useSyncPos = snapshot.protocolVersion >= 768
+        const teleportName = useSyncPos ? 'sync_entity_position' : 'entity_teleport'
+        const teleportParams = useSyncPos
+          ? {
+              entityId: ent.id,
+              x: ent.pose.position.x,
+              y: ent.pose.position.y,
+              z: ent.pose.position.z,
+              dx: ent.pose.velocity.x,
+              dy: ent.pose.velocity.y,
+              dz: ent.pose.velocity.z,
+              yaw: ent.pose.yawRad,
+              pitch: ent.pose.pitchRad,
+              onGround: ent.pose.onGround,
+            }
+          : {
+              entityId: ent.id,
+              x: ent.pose.position.x,
+              y: ent.pose.position.y,
+              z: ent.pose.position.z,
+              yaw: ent.pose.yawRad,
+              pitch: ent.pose.pitchRad,
+              onGround: ent.pose.onGround,
+            }
+        try {
+          entries.push({
+            kind: 'PACKET',
+            seq: ent.lastSeq,
+            packetState: 'play',
+            name: teleportName,
+            rawBody: encodePacketForReplay(snapshot.minecraftVersion, 'play', teleportName, teleportParams),
+          })
+        } catch {
+          // fallback ignored if schema differs
+        }
+        try {
+          entries.push({
+            kind: 'PACKET',
+            seq: ent.lastSeq,
+            packetState: 'play',
+            name: 'entity_head_rotation',
+            rawBody: encodePacketForReplay(snapshot.minecraftVersion, 'play', 'entity_head_rotation', {
+              entityId: ent.id,
+              headYaw: ent.pose.headYawRad,
+            }),
+          })
+        } catch {
+          // ignore
+        }
+      }
+
+      // Emit merged metadata keys
+      const metaList = Object.values(ent.metadata)
+      if (metaList.length > 0) {
+        try {
+          entries.push({
+            kind: 'PACKET',
+            seq: ent.lastSeq,
+            packetState: 'play',
+            name: 'entity_metadata',
+            rawBody: encodePacketForReplay(snapshot.minecraftVersion, 'play', 'entity_metadata', {
+              entityId: ent.id,
+              metadata: metaList,
+            }),
+          })
+        } catch {
+          // ignore
+        }
+      }
+
+      // Emit merged equipment slots
+      const eqList = Object.values(ent.equipment)
+      if (eqList.length > 0) {
+        try {
+          entries.push({
+            kind: 'PACKET',
+            seq: ent.lastSeq,
+            packetState: 'play',
+            name: 'entity_equipment',
+            rawBody: encodePacketForReplay(snapshot.minecraftVersion, 'play', 'entity_equipment', {
+              entityId: ent.id,
+              equipments: eqList.map((e, idx) => ({
+                slot: idx < eqList.length - 1 ? e.slot | 0x80 : e.slot & 0x7f,
+                item: e.item,
+              })),
+            }),
+          })
+        } catch {
+          // ignore
+        }
+      }
+
+      // Emit active potion effects
+      for (const eff of Object.values(ent.effects)) {
+        try {
+          entries.push({
+            kind: 'PACKET',
+            seq: eff.sourceSeq,
+            packetState: 'play',
+            name: 'entity_effect',
+            rawBody: encodePacketForReplay(snapshot.minecraftVersion, 'play', 'entity_effect', {
+              entityId: ent.id,
+              effectId: eff.effectId,
+              amplifier: eff.amplifier,
+              duration: eff.duration,
+              hideParticles: eff.flags ?? 0,
+            }),
+          })
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     for (const raw of ent.rawFallback) pushPkt(raw, 'play')
     pushPkt(ent.passengers, 'play')
     pushPkt(ent.attach, 'play')

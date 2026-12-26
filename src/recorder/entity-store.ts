@@ -37,11 +37,11 @@ export class EntityRecorder {
   private compactAllEnabled = false
 
   constructor(mode: EntityRecordMode = 'players-only', opts: { enableCompactAll?: boolean } = {}) {
-    if (mode === 'compact-all' && !opts.enableCompactAll) {
-      throw new ProtocolCapabilityError('compact-all entity mode is gated on V5 U5 golden equivalence')
+    if (mode === 'compact-all' && opts.enableCompactAll === false) {
+      throw new ProtocolCapabilityError('compact-all entity mode explicitly disabled by caller options')
     }
     this.mode = mode
-    this.compactAllEnabled = Boolean(opts.enableCompactAll)
+    this.compactAllEnabled = mode === 'compact-all' && opts.enableCompactAll !== false
   }
 
   applyInbound(packet: PacketRef, parsedParams?: unknown): void {
