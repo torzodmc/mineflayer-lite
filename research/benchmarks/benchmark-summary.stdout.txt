@@ -1,0 +1,124 @@
+{
+  "generatedAt": "2026-12-15T14:48:55.741Z",
+  "sourceRuns": {
+    "a": {
+      "capturedAt": "2026-12-15T14:25:34.524Z",
+      "status": "pass",
+      "scenarios": 12
+    },
+    "b": {
+      "capturedAt": "2026-12-15T14:32:30.118Z",
+      "status": "pass",
+      "cycles": 5
+    }
+  },
+  "files": [
+    {
+      "file": "benchmark-a-scenario-summary.csv",
+      "rows": 12,
+      "columns": [
+        "scenario",
+        "count",
+        "status",
+        "workloadMs",
+        "totalConnectedLoadMs",
+        "totalScenarioMs",
+        "serverJoins",
+        "serverDisconnects",
+        "serverErrorCount",
+        "serverFinalRss",
+        "baseline_rss",
+        "final_rss",
+        "delta_rss",
+        "averagePerClientDelta_rss",
+        "baseline_heapUsed",
+        "final_heapUsed",
+        "delta_heapUsed",
+        "averagePerClientDelta_heapUsed",
+        "baseline_heapTotal",
+        "final_heapTotal",
+        "delta_heapTotal",
+        "averagePerClientDelta_heapTotal",
+        "baseline_external",
+        "final_external",
+        "delta_external",
+        "averagePerClientDelta_external",
+        "baseline_arrayBuffers",
+        "final_arrayBuffers",
+        "delta_arrayBuffers",
+        "averagePerClientDelta_arrayBuffers"
+      ]
+    },
+    {
+      "file": "benchmark-a-per-client.csv",
+      "rows": 108,
+      "columns": [
+        "scenario",
+        "scenarioCount",
+        "clientIndex",
+        "username",
+        "loadMs",
+        "cumulativeElapsedMs",
+        "loadedColumns",
+        "rawHashesVerified",
+        "parsedPacketsRetained",
+        "rawPacketsRetained",
+        "rawBytesRetained",
+        "zeroParseBypasses",
+        "normalParserCalls",
+        "stable_rss",
+        "deltaPrevious_rss",
+        "deltaBaseline_rss",
+        "stable_heapUsed",
+        "deltaPrevious_heapUsed",
+        "deltaBaseline_heapUsed",
+        "stable_heapTotal",
+        "deltaPrevious_heapTotal",
+        "deltaBaseline_heapTotal",
+        "stable_external",
+        "deltaPrevious_external",
+        "deltaBaseline_external",
+        "stable_arrayBuffers",
+        "deltaPrevious_arrayBuffers",
+        "deltaBaseline_arrayBuffers"
+      ]
+    },
+    {
+      "file": "benchmark-b-cycle-summary.csv",
+      "rows": 5,
+      "columns": [
+        "cycle",
+        "phase",
+        "status",
+        "onlineBootMs",
+        "parentOnlineToHydratedMs",
+        "requireMs",
+        "createBotMs",
+        "hydrationAfterCreateMs",
+        "workerStartToHydratedMs",
+        "loadedColumns",
+        "workerUsedHeapDelta",
+        "workerTotalHeapDelta",
+        "workerExternalMemoryDelta",
+        "workerArrayBuffersDelta",
+        "peakProcessRss",
+        "peakProcessRssIncrementFromPreCycle",
+        "terminateMs",
+        "preRss",
+        "afterTerminateGc200msRss",
+        "postRss",
+        "postHeapUsed",
+        "deltaPostRssFromInitialBaseline",
+        "deltaPostHeapUsedFromInitialBaseline",
+        "rssExactlyEqualInitialBaseline"
+      ]
+    }
+  ],
+  "benchmarkBReclamation": {
+    "initialBaselineRss": 55246848,
+    "finalPostCycleRss": 120188928,
+    "deltaBytes": 64942080,
+    "exactlyReturned": false,
+    "interpretation": "exact numeric observation only; equality is not required for PASS and no full-reclamation guarantee is made"
+  }
+}

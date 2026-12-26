@@ -1,0 +1,186 @@
+{
+  "benchmark": "B",
+  "status": "failed",
+  "environment": {
+    "capturedAt": "2026-12-15T13:55:34.771Z",
+    "node": "v24.22.3",
+    "execPath": "C:\\Program Files\\nodejs\\node.exe",
+    "execArgv": [
+      "--expose-gc"
+    ],
+    "platform": "win32",
+    "arch": "x64",
+    "osType": "Windows_NT",
+    "osRelease": "10.0.26300",
+    "cpuModel": "Intel(R) Pentium(R) Gold G5400 CPU @ 3.70GHz",
+    "logicalCPUs": 4,
+    "totalMemoryBytes": 8440754176,
+    "freeMemoryBytes": 1573691392,
+    "pid": 5860,
+    "cwd": "E:\\mineflayer\\mineflayer-lite",
+    "packages": {
+      "minecraft-protocol": "1.68.0",
+      "mineflayer": "4.39.0",
+      "minecraft-data": "3.119.0",
+      "prismarine-auth": "3.1.1",
+      "prismarine-chunk": "1.41.0",
+      "prismarine-world": "3.7.0",
+      "protodef": "1.19.0",
+      "socks": "2.8.11",
+      "proxy-agent": "8.0.3",
+      "socks-proxy-agent": "10.1.0"
+    }
+  },
+  "methodology": {
+    "invocation": "node --expose-gc run-benchmark-b.mjs",
+    "cycles": 5,
+    "topology": "one coordinator process, one separate local mc.createServer child for all cycles, one new worker_threads Worker per cycle",
+    "workload": "Worker requires mineflayer, creates one genuine offline Mineflayer bot, performs local 1.20.4 login/configuration/play, receives login+position+window_items+49 map_chunk packets, and verifies 49 loaded world columns plus inventory",
+    "coldWarmDefinition": "cycle 1 is first/cold worker in this coordinator; cycles 2-5 are repeated-process-warm observations but still new Workers/new isolates with fresh module caches, not same-isolate warm require",
+    "termination": "await worker.terminate(), global.gc() in coordinator, await 200ms, then repeated post-gc samples",
+    "memoryScope": "coordinator RSS samples include all Workers in the coordinator process but exclude the separate server process; Worker v8 heap statistics are reported separately as the best available worker-isolate increment",
+    "reclamationCaution": "no 100% RSS reclamation guarantee; V8/Node/native allocators and the OS may retain pages"
+  },
+  "cycles": [
+    {
+      "cycle": 1,
+      "phase": "cold-first-worker",
+      "status": "failed",
+      "preCycle": {
+        "label": "cycle-1-pre",
+        "stable": {
+          "label": "cycle-1-pre",
+          "aggregation": "component-wise median of final 3 post-gc samples",
+          "rss": 55230464,
+          "heapUsed": 5639416,
+          "heapTotal": 7651328,
+          "external": 2746079,
+          "arrayBuffers": 209178
+        },
+        "samples": [
+          {
+            "label": "cycle-1-pre:gc-1",
+            "atMs": 153561296.1262,
+            "rss": 55222272,
+            "heapUsed": 5644160,
+            "heapTotal": 7389184,
+            "external": 2746075,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-1-pre:gc-2",
+            "atMs": 153561373.6668,
+            "rss": 55226368,
+            "heapUsed": 5639416,
+            "heapTotal": 8699904,
+            "external": 2746079,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-1-pre:gc-3",
+            "atMs": 153561451.5897,
+            "rss": 55230464,
+            "heapUsed": 5639264,
+            "heapTotal": 7651328,
+            "external": 2746079,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-1-pre:gc-4",
+            "atMs": 153561529.2908,
+            "rss": 55230464,
+            "heapUsed": 5639816,
+            "heapTotal": 7651328,
+            "external": 2746079,
+            "arrayBuffers": 209178
+          }
+        ],
+        "elapsedMs": 304.87529999017715
+      },
+      "error": {
+        "name": "Error",
+        "message": "Initiated Worker with invalid execArgv flags: --expose-gc",
+        "stack": "Error [ERR_WORKER_INVALID_EXEC_ARGV]: Initiated Worker with invalid execArgv flags: --expose-gc\n    at new Worker (node:internal/worker:288:13)\n    at file:///E:/mineflayer/mineflayer-lite/research/benchmarks/run-benchmark-b.mjs:102:14"
+      }
+    }
+  ],
+  "error": "Worker cycle 1 failed; subsequent cycles not run",
+  "server": {
+    "type": "server-sample",
+    "joins": 0,
+    "disconnects": 0,
+    "memory": {
+      "label": "server-final",
+      "stable": {
+        "label": "server-final",
+        "aggregation": "component-wise median of final 3 post-gc samples",
+        "rss": 111255552,
+        "heapUsed": 26518056,
+        "heapTotal": 61767680,
+        "external": 3439919,
+        "arrayBuffers": 477403
+      },
+      "samples": [
+        {
+          "label": "server-final:gc-1",
+          "atMs": 153561622.7265,
+          "rss": 111255552,
+          "heapUsed": 26558232,
+          "heapTotal": 61767680,
+          "external": 3443975,
+          "arrayBuffers": 477403
+        },
+        {
+          "label": "server-final:gc-2",
+          "atMs": 153561716.5803,
+          "rss": 111255552,
+          "heapUsed": 26528064,
+          "heapTotal": 61767680,
+          "external": 3439919,
+          "arrayBuffers": 477403
+        },
+        {
+          "label": "server-final:gc-3",
+          "atMs": 153561810.7857,
+          "rss": 111255552,
+          "heapUsed": 26533392,
+          "heapTotal": 61767680,
+          "external": 3439919,
+          "arrayBuffers": 477403
+        },
+        {
+          "label": "server-final:gc-4",
+          "atMs": 153561904.1367,
+          "rss": 111255552,
+          "heapUsed": 26515536,
+          "heapTotal": 61767680,
+          "external": 3439919,
+          "arrayBuffers": 477403
+        },
+        {
+          "label": "server-final:gc-5",
+          "atMs": 153561998.1307,
+          "rss": 111255552,
+          "heapUsed": 26518056,
+          "heapTotal": 61767680,
+          "external": 3439919,
+          "arrayBuffers": 477403
+        }
+      ],
+      "elapsedMs": 463.43239998817444
+    },
+    "serverErrors": [],
+    "closed": {
+      "type": "closed",
+      "joins": 0,
+      "disconnects": 0,
+      "serverErrors": []
+    },
+    "output": {
+      "stdout": "",
+      "stderr": ""
+    },
+    "isolation": "separate process; excluded from coordinator/worker memory deltas"
+  },
+  "completedAt": "2026-12-15T13:55:36.393Z"
+}

@@ -1,0 +1,271 @@
+# mineflayer-lite — Master Evolutionary Ledger
+
+**Project:** mineflayer-lite  
+**Date Initialized:** 2026-12-26 | **Last Updated:** 2026-12-26
+
+---
+
+## 1. Foundational Intent & Origin Thesis
+
+### 1.1 The Core Problem & Origin Story
+
+`mineflayer-lite` was conceived as a three-tier, lazy-hydration Mineflayer bot engine for running many Minecraft Java Edition bots without paying the full cost of a hydrated Mineflayer bot for every connection. The intended tiers are:
+
+- **Tier 0:** a raw `minecraft-protocol` (NMP) connection that owns the physical session, protocol state, liveness, and passive recording.
+- **Tier 1:** scoped lightweight modules and a small bot API for bots that do not need full Mineflayer.
+- **Tier 2:** a full Mineflayer bot hydrated inside a disposable Worker behind a virtual NMP client.
+
+The origin problem is operational: Mineflayer is powerful but heavy, eager, and plugin-coupled. Running a fleet of bots raises hard questions about per-bot memory, plugin compatibility, proxy and Microsoft authentication, protocol-version drift, and whether a Worker can be used as a clean memory boundary. Before writing library code, the project needed a source-verified feasibility audit that separated what is mechanically possible from what is merely plausible.
+
+No earlier implementation or prototype exists in this workspace. The “prior attempt” in Version 1 is the research probe and benchmark harness: a pinned dependency graph, eight domain reports, two benchmark suites, a master synthesis, and a combined research dump. The project’s inception story is therefore a deliberate refusal to build on unverified assumptions.
+
+The human/operational frustrations that shaped the audit were concrete:
+
+- **Memory claims without equivalent retention models:** comparing a raw recorder that retains chunk bytes against a parser that discards them is not an apples-to-apples memory comparison.
+- **“Zero-parse” ambiguity:** NMP’s public events and options do not necessarily provide selective parsing; a benchmark shim is not a production API.
+- **Worker reclamation mythology:** terminating a Worker feels like freeing memory, but the OS and native allocators may retain pages.
+- **Plugin hydration surprises:** loading a plugin after login/world/spawn cannot recreate listeners, timers, caches, goals, or module-global state that would have existed if the plugin had been present from the start.
+- **Proxy/auth leakage:** a proxy that covers the game socket but not Microsoft authentication is not a proxy solution.
+- **Version drift:** a version whitelist is not a feature-compatibility guarantee; packet layouts and required responses change across 1.20.2, 1.20.3, 1.20.5, 1.21.2, 1.21.3, 1.21.4, 1.21.5, 1.21.6, 1.21.9, and 26.1.
+
+### 1.2 The Creator’s Mission
+
+**Success looks like:** a source-verified architecture in which every technical claim resolves to installed source or pinned upstream evidence; every benchmark states its workload, retention model, and measurement boundary; the physical session has one unambiguous owner; replay is deterministic and muted until commit; plugins are hydrated in the correct order; proxy/auth routing fails closed; and unresolved protocol features are explicit release blockers rather than hidden assumptions.
+
+**Catastrophic failure looks like:** shipping a bot engine that silently desynchronizes from the server, replays remote effects twice, leaks proxy traffic or Microsoft credentials around the proxy, loses inventory state, claims 100% Worker memory reclamation without evidence, or advertises broad version/plugin compatibility that was never tested.
+
+**Why this system must exist:** Mineflayer is the mature ecosystem, but a fleet-oriented engine needs a disciplined boundary between the physical protocol session and the heavy simulation layer. `mineflayer-lite` exists to make that boundary explicit, testable, and honest.
+
+### 1.3 Human vs. Machine Boundaries
+
+**Delegated to automation/AI during Version 1:**
+
+- Source inspection of installed packages and versioned `minecraft-data` schemas.
+- Construction and execution of local benchmark harnesses.
+- Cross-checking citations, line ranges, and package versions.
+- Drafting the eight domain reports, master synthesis, and combined dump.
+- Identifying contradictions between reports and proposing evidence-based resolutions.
+- Running artifact validators and cleanup checks.
+
+**Retained for human discretion:**
+
+- Go/no-go approval of the six architectural decisions in the master synthesis: NMP integration strategy, recorder fidelity, Worker topology, claimed compatibility scope, transport/auth policy, and package/version policy.
+- Approval of any release that depends on live-server, anti-cheat, proxy, or Microsoft-account behavior.
+- Decisions about legal/name/trademark availability and publication.
+- Acceptance of residual risk where empirical gates remain open.
+- Any future decision to widen version or plugin compatibility beyond the exact tested matrix.
+
+---
+
+## 2. Core System Philosophy, Metaphors & Living Invariants
+
+### 2.1 Core Mental Models & Metaphors
+
+- **Tier 0 as the permanent embassy / control plane:** the real NMP client is the only entity that touches the physical socket. It handles encryption, compression, keepalive, teleport confirmation, tick-end, chunk-batch replies, configuration acknowledgements, chat-signing acknowledgements, and physical disconnect. Tier 0 never delegates physical ownership to a Worker.
+- **Tier 2 Worker as a disposable simulation chamber:** Mineflayer runs behind a `VirtualNmpClient` in a dedicated Worker. The Worker can be terminated, but termination is containment—not an immediate OS memory eraser.
+- **Recorder as checkpoint + ordered tail:** the recorder is not an infinite black-box tape. It keeps a compact checkpoint plus a strictly sequenced live tail, with periodic checkpoint advancement and explicit overflow/incomplete semantics.
+- **Handoff as an airlock:** snapshot `S`, activation `A`, and dehydration `D` are barriers. Replay is muted and physics-disabled until `COMMIT`; stale generations and stale protocol states are rejected.
+- **Plugin hydration as a pre-flight checklist:** required plugins are queued before replay, and replay waits for the complete `inject_allowed` pass and dependency assertions.
+- **Proxy/auth as a fail-closed route:** if any game or authentication request cannot use the required proxy, the connection fails closed rather than silently falling back to direct TCP.
+- **“Zero-parse is not zero-work”:** skipping ProtoDef parameter construction does not skip TCP reassembly, decryption, decompression, zlib allocation, or raw-byte retention.
+- **“Worker termination is containment, not reclamation”:** a terminated Worker may leave retained native/runtime pages in the coordinator process.
+- **“A version whitelist is not a feature matrix”:** package support lists prove only that a version string is recognized, not that a tier, module, or plugin works on it.
+
+### 2.2 Non-Negotiable Living Axioms
+
+1. **Single physical owner:** Tier 0 permanently owns the real NMP session. A Worker never touches the physical socket; worker `end` is local.
+2. **Generation fencing:** every bridge message carries `(epoch,generation,sequence,state)`. Stale-generation or stale-state writes are rejected.
+3. **Muted replay:** replay runs with physics disabled and all historical outbound effects muted until `COMMIT`.
+4. **No duplicate remote effects:** accepted remote effects are never replayed; uncertain inventory/protocol state is quarantined.
+5. **Explicit incompleteness:** unknown mandatory state, missing required chunks, or recorder overflow must produce incomplete/quarantine/revocation/disconnect—never silent success.
+6. **No silent fallback:** a requested proxy must cover game and auth traffic or the connection fails closed; direct fallback is explicit user policy only.
+7. **Exact evidence:** technical claims must resolve to installed source or pinned upstream evidence; benchmark claims must state workload, retention model, and measurement boundary.
+8. **Exact version pins:** release only exact tested package/version scopes; reopen compatibility only through golden-buffer, version-matrix, and packed-consumer CI.
+9. **Pre-replay plugin hydration:** required plugins are queued before replay and wait for complete `inject_allowed` and dependency checks.
+10. **Bounded memory:** Tier 0 uses compact checkpoints and bounded live tails; unbounded whole-epoch journals are forbidden.
+11. **Release blockers are real:** general component-bearing clicks on 1.21.5–26.1 remain disabled until `HashedSlot` CRC32C known-answer tests pass.
+12. **No unsupported claims:** no “100% plugin compatibility,” anti-cheat tolerance, 50+ bot capacity, or full Mineflayer equivalence before the relevant empirical gates pass.
+
+### 2.3 Boundary Guarantees
+
+**Causal data protections:**
+
+- The recorder assigns sequence numbers at a uniform pre-parser boundary; control-packet subrecords preserve NMP’s generic/named/raw and STATE/LIFECYCLE ordering.
+- Snapshot `S` freezes immutable references and starts the live FIFO before asynchronous worker/disk work.
+- Activation `A` requires snapshot+tail applied exactly once, plugins ready, replay muted, and completeness/state/hash checks passed; `COMMIT` is sent before record `A+1`.
+- Dehydration `D` rejects new work, quiesces windows/controls, drains accepted output watermarks, revokes the generation, stops worker-local physics, and awaits termination/port cleanup.
+- Accepted output means submitted to NMP, not acknowledged by the server. Accepted outbound movement/held-slot/click metadata is recorded with `afterIn`.
+- Inventory uses the global last-received `stateId` as authoritative; outbound predictions are a separate non-authoritative overlay.
+
+**Safety boundaries:**
+
+- Tier 1 scopes track only their own listeners, once wrappers, timers, immediates, abort links, waiters, channel references, and memory reservations.
+- `removeAllListeners` iterates scope-owned records only; raw client `end`, socket, emitter mutation, and unrestricted raw writes are never exposed.
+- Every callback/write checks mount state, active generation, physical epoch, protocol state, and lease.
+- Worker crash revokes output before `await worker.terminate()`.
+- `AbortSignal` is not trusted across the MessagePort boundary; use a serializable cancel message and worker-local `AbortController`, with forced termination for non-cooperative code.
+
+**Operational integrity laws:**
+
+- Proxy negotiation, login, spawn, and reconnect run under one progress watchdog with stale-attempt tokens, bounded backoff, and full socket/timer/agent cleanup.
+- Preserve `originalServerHost` separately from the selected SRV/proxy destination; implement RFC 2782 priority/weighted ordering and reject `.` as unavailable.
+- Use unique per-account `profilesFolder` values and serialized cache access.
+- Sanitize Worker `execArgv`/environment; do not inherit `--expose-gc`.
+- Transfer only uniquely owned exact ArrayBuffers with no aliases; copy or clone offset/pooled/journal views.
+- Include custom-schema identity in the architecture’s own cache/isolation policy because NMP’s protocol cache key omits `customPackets`.
+
+---
+
+## 3. The Epistemic History of Beliefs (Mental Model Progression)
+
+Version 1 is a single research version, but its internal history is a sequence of belief collisions. Each stage began with an attractive assumption, encountered source or benchmark evidence, and adapted the architecture.
+
+### 3.1 Probe and Version Ground Truth
+
+- **Initial Belief:** The latest installed Mineflayer/NMP stack is a reasonable baseline, and published version whitelists indicate which Minecraft versions the proposed tiers can target.
+- **Real-World Encounter:** The probe resolved `mineflayer@4.39.0`, `minecraft-protocol@1.68.0`, `minecraft-data@3.119.0`, and the Prismarine stack on Node `v24.22.3`. NMP defaults to `26.1`; both NMP and Mineflayer list a broad tested-version set. The environment is a memory-constrained Windows host (4 logical CPUs, 8,440,754,176 bytes RAM), so benchmark numbers cannot be generalized to a Linux VPS.
+- **Philosophical Adaptation:** Treat the probe as an exact, pinned snapshot. Whitelist presence is not evidence that a tier works. Every protocol claim must cite versioned schemas or installed source, and benchmark results must carry host and workload caveats.
+
+### 3.2 NMP Pipeline and “Zero-Parse”
+
+- **Initial Belief:** NMP’s `packetsToParse` option or `raw` event can skip parsing for selected heavy packets.
+- **Real-World Encounter:** Source inspection showed `raw` is post-parse; `skipValidation` controls Mojang session validation, not ProtoDef; `packetsToParse` is passed by `Client.setSerializer` but ignored by `createDeserializer`. NMP unpipes/replaces transforms on state transitions and compression setup.
+- **Philosophical Adaptation:** “Zero-parse” means skipping ProtoDef parameter construction for selected packets via a state-aware pre-ProtoDef router after decompression (or before compression is installed). Tier 0 must decode only the leading VarInt packet ID, keep `idBytes + payload` intact, whitelist control packets for the stock parser, and emit a separate `rawFrame` event for bypassed heavy packets. A custom `options.Client` subclass is the cleanest current seam; a minimal upstream hook is the maintainable long-term path.
+
+### 3.3 Mineflayer Internals and the Client Contract
+
+- **Initial Belief:** A lightweight EventEmitter plus `write()` can stand in for NMP when injecting an already-connected PLAY client into Mineflayer.
+- **Real-World Encounter:** An already-connected PLAY client with `wait_connect=false` does not make `createBot` wait for login or spawn; previously emitted registries, login, health, chunks, and lifecycle events are not replayed. The core audit found 219 literal `bot._client` occurrences across 37 files. All 41 internal plugin modules are eagerly required when `mineflayer/lib/loader.js` is evaluated, even when internal bodies are disabled. Mineflayer core hydrates chat type, dimension type, and biome, but has no `tags` listener.
+- **Philosophical Adaptation:** `VirtualNmpClient` must provide a full EventEmitter contract, identity/protocol metadata, outbound routing, channel registration/writes, and state-specific replay. A bare EventEmitter is insufficient. Selective internal plugins can reduce runtime models/listeners but cannot deliver the raw-NMP Tier 1 dependency footprint.
+
+### 3.4 State Recorder and Replay
+
+- **Initial Belief:** A whole-epoch append journal can capture everything and replay it later; or, conversely, latest-raw-only compaction can represent state cheaply.
+- **Real-World Encounter:** Whole-epoch retention conflicts with bounded Tier 0 RAM and creates unbounded tails. Latest-raw-only compaction is wrong for relative entity moves, metadata patches, equipment, inventory deltas, and keyed server/UI state. Raw layouts vary by version: `unload_chunk` coordinate order changed at 1.20.2; `update_light` uses VarInt coordinates; entity metadata is patch/merge; NMP equipment parsing can mutate the input Buffer.
+- **Philosophical Adaptation:** Use checkpoint + ordered tail. Keep raw configuration/chunk bases and ordered deltas; compact singletons by key; use raw journal, players-only compaction, or compact-all with raw fallback for entities. Unknown mandatory state means incomplete, not success. Replay order is explicit: configuration registries → finish → PLAY login once → respawn/reset → singletons → chunks → player-info → entities → inventory/windows → keyed UI → synthetic pose → health → self metadata/effects → protocol-local adapters → live tail → `COMMIT`.
+
+### 3.5 Worker Bridge and Handoff
+
+- **Initial Belief:** A Worker can attach Mineflayer directly to the existing PLAY stream, or Tier 0 can fully parse everything and the Worker can parse it again.
+- **Real-World Encounter:** `createClient({stream})` still writes `set_protocol(nextState:2)` and `login_start`, invalid on an established PLAY session. Full Tier 0 parsing plus Worker parsing doubles heavy work. Worker termination does not guarantee immediate RSS reclamation.
+- **Philosophical Adaptation:** Choose integrated **Option A\***: Tier 0 owns the real NMP client, selectively parses controls, and journals raw heavy bodies; the Worker fully parses those bodies once behind `VirtualNmpClient`. Use `S`/`A`/`D` barriers, generation fencing, muted replay, and explicit ownership of control-plane packets. Default to one active bot per dedicated disposable Worker; reject one shared Worker for 50 bots.
+
+### 3.6 Plugin Ecosystem and Hydration Order
+
+- **Initial Belief:** Plugins can be loaded after login/world/spawn as long as the bot object exists.
+- **Real-World Encounter:** Plugin audit showed event/registry dependencies, eager internal imports, listener/timer leaks, shared-listener mutation, and module-global state. Late loading cannot restore prior listeners, cached objects, goals, paths, eating promises, timers, HTTP sockets, or module-global state. HawkEye requires dedicated module isolation.
+- **Philosophical Adaptation:** Queue required plugins before replay via `options.plugins`, wait for complete `inject_allowed` and dependency assertions, then replay with output muted and physics disabled. Late loading is new-work-only and never a compatibility shortcut. Tier 0 must mirror configured PLAY brand/settings and auto-respawn on real lifecycle events because replay-generated copies are muted.
+
+### 3.7 Tier 1 Modules and API
+
+- **Initial Belief:** Tier 1 can expose a thin wrapper over NMP events and timers.
+- **Real-World Encounter:** Scoped cleanup, generation checks, protocol-state checks, and lease checks are required to prevent stale callbacks and writes. Version-specific gaps include missing `set_cursor_item` handling, `tick_end` absence in Mineflayer 4.39.0, and `HashedSlot` CRC32C uncertainty on 1.21.5–26.1.
+- **Philosophical Adaptation:** Tier 1 scopes own only their listeners, timers, abort links, waiters, channel references, and memory reservations. Default modules suspend during Tier 2 without a backlog; only declared zero-write observers may coexist read-only. General component-bearing clicks on 1.21.5+ are release-blocked until CRC32C known-answer tests pass.
+
+### 3.8 Proxy, Transport, and Authentication
+
+- **Initial Belief:** NMP’s `proxy:` option, SRV handling, and `proxy-agent` can cover proxying, and NMP’s agent covers authentication.
+- **Real-World Encounter:** Stock SRV uses only `addresses[0]` and mutates the handshake host. `proxy-agent@8.0.3` is ESM with named `ProxyAgent` and is an HTTP agent, not a raw NMP tunnel. `socks5:` uses local destination DNS; `socks5h:`/bare `socks:` preserve proxy-side DNS. Microsoft auth managers call global `fetch` without NMP’s `agent`.
+- **Philosophical Adaptation:** Build a custom transport coordinator. Preserve `originalServerHost`, implement RFC 2782 ordering, use a custom SOCKS/HTTP CONNECT adapter for raw Minecraft TCP, route game and every auth HTTP request independently, use unique per-account `profilesFolder` values, and fail closed. Never silently fall back to direct TCP.
+
+### 3.9 Prior Art, Testing, and Packaging
+
+- **Initial Belief:** A dual CJS/ESM build or a single-file bundle would maximize compatibility; source inspection alone is enough to claim plugin compatibility.
+- **Real-World Encounter:** Worker entry resolution, packed-artifact testing, `execArgv` sanitization, and exact version pins matter. An abandoned `GoogleSites/mineflayer-lite` repository exists. Source inspection cannot prove runtime plugin compatibility or anti-cheat tolerance.
+- **Philosophical Adaptation:** Package ESM-only, Node >=22, `tsc` + NodeNext; production uses compiled `new Worker(new URL('./worker-entry.js', import.meta.url))`; tsx/ts-node development uses explicit `.ts` entries and loaders. Test the packed artifact from a fresh consumer. Use L1/L2/L3 tests, golden-buffer tests, version-matrix CI, and real-server L3 gates for claimed deployments. Perform name/trademark checks before publication.
+
+### 3.10 Synthesis and Contradiction Resolution
+
+- **Initial Belief:** The eight reports can be concatenated into a single recommendation without material contradictions.
+- **Real-World Encounter:** Cross-report contradictions emerged: selective zero-parse vs. full Tier 0 parsing; whole-epoch journal vs. bounded RAM; late plugin loading vs. pre-replay plugin requirements; Worker “100% RAM reclamation” vs. measured RSS retention; original parsed-retention benchmark vs. default NMP; raw NMP APIs vs. true selective parsing; reduced-Mineflayer “Tier 1.5” vs. raw Tier 1.
+- **Philosophical Adaptation:** Resolve every contradiction explicitly in the master synthesis, record the evidence-based decision, and keep unresolved empirical gates as release blockers. The synthesis becomes the project’s intellectual compass rather than a passive summary.
+
+---
+
+## 4. Universal Feature Lifecycle Matrix & Full Specifications
+
+| Feature / Subsystem | Introduced | Current Status | Current Specification | Evolution History & Replacement Rationale |
+|---|---|---|---|---|
+| Research corpus and citation audit | V1 | ACTIVE | Ten documents: environment, master synthesis, eight domain reports, plus combined dump. 1,619 package citations validated against installed versions, paths, and line ranges before cleanup. | Foundational V1 deliverable. No implementation code. |
+| Tier 0 physical NMP session | V1 | ACTIVE | Tier 0 permanently owns the real NMP client, socket, encryption, compression, state transitions, and physical disconnect. Worker never touches the socket. | Established as the central ownership invariant after Option B was rejected. |
+| Pre-ProtoDef selective router | V1 | ACTIVE | Intercept at `splitter→deserializer` before compression or `decompressor→deserializer` afterward; decode leading VarInt packet ID; keep `idBytes + payload`; whitelist control packets; emit `rawFrame` for bypassed heavy packets; rebind after every state/compression transition. | Replaced the false assumption that `packetsToParse` or `raw` provides selective parsing. |
+| `VirtualNmpClient` | V1 | ACTIVE | Full EventEmitter contract, identity/protocol metadata, outbound routing, channel registration/writes, state-specific replay, dynamic registries before PLAY, late-PLAY state replay. | Replaced the insufficient “EventEmitter plus write()” assumption after the 219-occurrence `bot._client` audit. |
+| Option A\* Tier 2 bridge | V1 | ACTIVE | Tier 0 owns physical NMP; dedicated Worker hosts Mineflayer behind `VirtualNmpClient`; bridge carries packet ID + params without outer envelopes; Tier 0 `writeRaw` reapplies framing/compression/encryption. | Replaced direct Option B. Rationale: “Direct Option B is rejected because `createClient({stream})` still writes `set_protocol(nextState:2)` and `login_start`, which are invalid on an established PLAY session.” |
+| Handoff state machine and barriers | V1 | ACTIVE | `DISCONNECTED → CONNECTING → IDLE_TIER0 → HYDRATING → ACTIVE_TIER2`; `S` freezes snapshot and starts FIFO; `A` applies snapshot+tail exactly once and commits before `A+1`; `D` drains, revokes, stops physics, terminates, cleans up. Every message carries `(epoch,generation,sequence,state)`. | Established to prevent stale writes, duplicate effects, and desync during Worker handoff. |
+| Bounded passive binary state recorder | V1 | ACTIVE | Checkpoint + ordered tail; configuration/base, keyed singletons, chunk bases/deltas/LRU, entity incarnations/components, inventory/window state with global `stateId`, keyed server/UI state, protocol-local/outbound metadata, bounded tail with periodic checkpoints. | Replaced unbounded whole-epoch journal. Rationale: “Use compact checkpoints, bounded live tails, periodic checkpoint advancement, and accepted-output reducers. Unknown mandatory state forces incomplete/quarantine rather than silent truncation.” |
+| Plugin hydration queue | V1 | ACTIVE | Queue required plugins via `options.plugins` before replay; wait for complete `inject_allowed` and dependency assertions; replay muted with physics disabled; late loading is new-work-only. | Replaced late-loading compatibility shortcut. Rationale: “Late loading after login/world/spawn is new-work-only: prior listeners, cached objects, goals, paths, eating promises, timers, HTTP sockets, and module-global state are not restored.” |
+| Tier 1 scoped modules and API | V1 | ACTIVE | `ScopedClientProxy`, chat, GUI, respawn, anti-AFK, `LiteBot`, `BotPool`, lifecycle contract, version risk matrix. Scopes own listeners/timers/abort links/waiters/channels/reservations; every callback/write checks mount/generation/epoch/state/lease. | Specified as the lightweight tier; not implemented in V1. |
+| Proxy/auth transport coordinator | V1 | ACTIVE | Custom coordinator; preserve `originalServerHost`; RFC 2782 SRV ordering; custom SOCKS/HTTP CONNECT adapter; `socks5h`/proxy-side DNS where needed; independent auth routing; unique per-account `profilesFolder`; fail closed; no silent direct fallback. | Replaced stock NMP `proxy:`/SRV and `proxy-agent` raw-tunnel assumptions. Rationale: “Transport requires a custom coordinator, not a core NMP `proxy:` option.” |
+| Packaging and test architecture | V1 | ACTIVE | ESM-only, Node >=22, `tsc` + NodeNext, exact pins, compiled Worker via `new URL('./worker-entry.js', import.meta.url)`, explicit `.ts` worker/loaders for tsx/ts-node, packed-consumer tests, L1/L2/L3 matrix. | Established to avoid dual-build and worker-entry pitfalls; not implemented in V1. |
+| Benchmark harness and artifacts | V1 | ACTIVE | Original A (12 scenarios), default-NMP addendum (3 scenarios), Worker B (5 cycles), validators, summary scripts, raw JSON/CSV/stdout artifacts. | Created to test memory, zero-parse bypass, and Worker hydration/termination. All runnable workloads passed; RSS reclamation failed. |
+| Raw whole-epoch journal | V1 | RETIRED in V1 | No longer used. Replaced by bounded checkpoint + ordered tail. | Rationale: “Use compact checkpoints, bounded live tails, periodic checkpoint advancement, and accepted-output reducers. Unknown mandatory state forces incomplete/quarantine rather than silent truncation.” |
+| Direct `createClient({stream})` Option B | V1 | RETIRED in V1 | No longer used. Replaced by Option A\*. | Rationale: “Direct Option B is rejected because `createClient({stream})` still writes `set_protocol(nextState:2)` and `login_start`, which are invalid on an established PLAY session.” |
+| Late plugin loading as compatibility path | V1 | RETIRED in V1 | No longer used as a compatibility shortcut. Replaced by pre-replay plugin queue; late loading is degraded new-work-only fallback. | Rationale: “Late loading after login/world/spawn is new-work-only: prior listeners, cached objects, goals, paths, eating promises, timers, HTTP sockets, and module-global state are not restored.” |
+| 100% immediate RSS reclamation claim | V1 | RETIRED in V1 | No longer claimed. Worker termination is isolate containment; budget retained native/runtime pages. | Rationale: “Rejected as an immediate-RSS guarantee by the measured +64,942,080-byte final delta. Treat Worker termination as isolate containment and budget retained native/runtime pages.” |
+| Public `packetsToParse` selective-parse assumption | V1 | RETIRED in V1 | No longer assumed. Replaced by pre-ProtoDef router and minimal upstream hook strategy. | Rationale: “No public switch exists in this snapshot. A custom Client/private composition or minimal upstream patch is required; benchmark instrumentation is not production API evidence.” |
+| Stock NMP `proxy:` / SRV + `proxy-agent` raw tunnel | V1 | RETIRED in V1 | No longer used as the transport design. Replaced by custom transport coordinator. | Rationale: “Transport requires a custom coordinator, not a core NMP `proxy:` option.” |
+| Shared Worker for 50 bots | V1 | RETIRED in V1 | Rejected for untrusted/buggy plugins. Default is one active bot per dedicated disposable Worker. | Rationale: “One shared Worker for 50 bots is rejected for untrusted/buggy plugins because one loop or crash faults every bot.” |
+| Unversioned monkey-patch as long-term API | V1 | RETIRED in V1 | No longer the long-term strategy. Prototype behind pinned custom Client; pursue minimal upstream selectable-deserializer/packetBuffer hook. | Rationale: “Do not ship an unversioned monkey-patch as the long-term API.” |
+| Claim of RAM superiority over default NMP | V1 | RETIRED in V1 | No longer claimed. Raw recorder retains bytes default NMP discards; benchmarks do not demonstrate RAM superiority. | Rationale: “The raw recorder does not show a RAM win against default NMP.” |
+| Reduced-Mineflayer “Tier 1.5” as replacement for raw Tier 1 | V1 | RETIRED in V1 | Not adopted as a replacement. Selective internal bodies may be useful for API experiments, but eager Mineflayer imports remain. | Rationale: “Selective internal bodies can be useful for API experiments, but eager Mineflayer imports remain. It does not supersede the raw Tier 0/Tier 1 design.” |
+| Dual CJS/ESM packaging | V1 | RETIRED in V1 | Not adopted without new evidence. ESM-only Node >=22 is the baseline. | Rationale: “Do not bundle a dual CJS/ESM build without new evidence.” |
+| Implicit direct proxy fallback | V1 | RETIRED in V1 | Not allowed. Direct fallback is explicit user policy only. | Rationale: “Never silently fall back from a requested proxy to direct TCP.” |
+| General 1.21.5–26.1 component-bearing clicks | V1 | ACTIVE (release-blocked) | Tier 1 chests remain observation/close-only until `HashedSlot` CRC32C known-answer tests pass. | Rationale: “CRC32C canonical input remains unverified: general component clicks are a **release blocker**.” |
+| 5–15 MB/bot and 50+ bots target | V1 | ACTIVE (unproven) | Not demonstrated. Maximum measured fleet was 25; no production recorder, plugins, proxy fleet, or 50-bot run occurred. | Remains a mission target and empirical gate, not a claim. |
+
+---
+
+## 5. Comprehensive Version Progression Log
+
+### Version 1 — Foundation & Initial Architecture (`in_progress`)
+
+**Created:** 2026-12-26  
+**Status:** `in_progress` — research audit complete; implementation not started.
+
+**Milestones completed in V1:**
+
+1. **Probe installation and environment capture:** installed the pinned dependency graph; recorded host, runtime, package versions, and version whitelists in `research/00-ENV-AND-VERSIONS.md`.
+2. **Domain research reports:** produced `01-nmp-pipeline-and-protocol.md`, `02-mineflayer-internals-and-client-contract.md`, `03-state-recorder-and-replay-spec.md`, `04-worker-bridge-and-handoff.md`, `05-plugin-ecosystem-audit.md`, `06-tier1-modules-and-api.md`, `07-proxy-transport-and-benchmarks.md`, and `08-prior-art-testing-and-packaging.md`.
+3. **Benchmark A:** original 12/12 scenarios passed; default-NMP addendum 3/3 passed; independent artifact validation passed; original evidence SHA-256 unchanged.
+4. **Benchmark B:** 5/5 genuine Mineflayer Worker hydration/termination cycles passed; initial `--expose-gc` preflight failure preserved and excluded; 100% RSS reclamation failed/not demonstrated.
+5. **Master synthesis:** resolved cross-report contradictions and locked the evidence-based architecture: Option A\*, bounded recorder, pre-replay plugin queue, dedicated Worker default, fail-closed proxy/auth, exact version pins, and release blockers.
+6. **Combined research dump:** generated `research/FULL_RESEARCH_DUMP.md` with exact file headers for all 10 documents; 5,027 content lines; 783,565 bytes; SHA-256 `4644e133912b419b47599b783e1e13b2b556d446659f3f23f0ab765c142955ec`.
+7. **Citation audit:** 1,619 package citations validated with 0 invalid before cleanup.
+8. **Cleanup:** removed `research/_probe/node_modules/`; retained `package.json`, `package-lock.json`, and all 33 benchmark artifacts/scripts.
+9. **Chronicle initialization:** project `mineflayer-lite` initialized in the vault with Version 1 `in_progress`.
+10. **Chronicle update:** this dossier, `master_evolution.md`, and `graveyard_of_traps.md` updated from the current session.
+
+**Open gates before Version 1 can be considered complete:**
+
+- Implement the architecture and pass U1–U13 recorder/replay gates, C01–C16 bridge gates, P01–P11 plugin gates, and the five-version L1/L2 matrix plus boundary tests.
+- Verify `HashedSlot` CRC32C with version-tagged known-answer vectors before general 1.21.5+ clicks.
+- Run live-server L3 tests for claimed deployments, including anti-cheat behavior.
+- Run live proxy and Microsoft-account authentication tests.
+- Run a production-router Tier 0 benchmark with the real recorder and required control packets at 50+ bots, with repeated long soak cycles and separate RSS/heap/external measurements.
+
+---
+
+## 6. Discoveries & Research Catalog
+
+**Formal discovery entries in `state.json`:** 0. The following are validated research assets and empirical findings from Version 1; they are indexed here for future promotion via `/chronicle:discover` if desired.
+
+| Research Asset / Finding | Date | Primary Asset Location | Breakthrough Edge & Summary |
+|---|---|---|---|
+| Environment and version ground truth | 2026-12-12 | `research/00-ENV-AND-VERSIONS.md` | Pins Node `v24.22.3`, npm `11.16.0`, Windows host, direct/transitive package versions, and NMP/Mineflayer version whitelists. |
+| NMP pipeline and zero-parse feasibility | 2026-12-12 | `research/01-nmp-pipeline-and-protocol.md` | Proves `packetsToParse` is ignored by `createDeserializer`; specifies pre-ProtoDef router, control whitelist, six-version compliance matrices, chunk batch/tick-end/cookie/resource-pack/transfer rules, and shared-memory mechanics. |
+| Mineflayer internals and client contract | 2026-12-12 | `research/02-mineflayer-internals-and-client-contract.md` | Documents `createBot` lifecycle, already-PLAY injected client behavior, registry/config handling, 219 `bot._client` occurrences, 41 internal plugins, and the `VirtualNmpClient` checklist. |
+| State recorder and replay specification | 2026-12-12 | `research/03-state-recorder-and-replay-spec.md` | 41 plugin audits, 164 mapped packets, raw chunk/entity layouts, bounded compaction, inventory `stateId` reconciliation, transfer resets, deterministic replay ordering, and U1–U13 gates. |
+| Worker bridge and handoff | 2026-12-12 | `research/04-worker-bridge-and-handoff.md` | Formal Option A\* state machine/invariants, FIFO barriers, ownership matrix, crash recovery, dehydration, and topology comparison. |
+| Plugin ecosystem audit | 2026-12-12 | `research/05-plugin-ecosystem-audit.md` | Installed pathfinder plus seven pinned plugins; bootstrap requirements, timers/leaks, cross-thread DX, AbortSignal probe, and plugin-order specification. |
+| Tier 1 modules and API | 2026-12-12 | `research/06-tier1-modules-and-api.md` | `ScopedClientProxy`, chat/GUI/respawn/anti-AFK modules, `LiteBot`/`BotPool` API, lifecycle contract, version risk matrix, and `HashedSlot` blocker. |
+| Proxy, transport, and benchmarks | 2026-12-12 | `research/07-proxy-transport-and-benchmarks.md` | Proxy findings, exact benchmark tables, PASS/FAIL/BLOCKED matrix, and parsed-default addendum. |
+| Prior art, testing, and packaging | 2026-12-12 | `research/08-prior-art-testing-and-packaging.md` | Commit-pinned prior art, L1/L2/L3 test architecture, CI matrix, packaging/worker analysis, and name-collision note. |
+| Master technical synthesis | 2026-12-26 | `research/00-MASTER-SYNTHESIS.md` | Environment, exact benchmark tables, verified mechanisms, critical landmines, resolved contradictions, six architectural decisions, and release-blocking gates. |
+| Combined research dump | 2026-12-26 | `research/FULL_RESEARCH_DUMP.md` | All 10 documents concatenated with `=== FILE: ... ===` headers; 5,027 content lines; 783,565 bytes; SHA-256 `4644e133912b419b47599b783e1e13b2b556d446659f3f23f0ab765c142955ec`. |
+| Benchmark A — original | 2026-12-12 | `research/benchmarks/benchmark-a-results.json` | PASS 12/12 scenarios; 108 clients; 5,292 verified chunks; 36 zero-parse clients; 1,764 verified bypasses. |
+| Benchmark A — default-NMP addendum | 2026-12-12 | `research/benchmarks/benchmark-a-parsed-default-results.json` | PASS 3/3 scenarios; 36 clients; 1,764 verified chunks; zero parsed/raw retention after validation; original evidence unchanged. |
+| Benchmark B — Worker hydration/termination | 2026-12-12 | `research/benchmarks/benchmark-b-results.json` | PASS 5/5 hydration cycles; 49 columns + inventory each; server 5 joins/5 disconnects/0 errors; FAIL/not demonstrated 100% RSS reclamation (+64,942,080 bytes final delta). |
+| Benchmark B preflight failure | 2026-12-12 | `research/benchmarks/benchmark-b-preflight-invalid-execargv.json` | Preserved `ERR_WORKER_INVALID_EXEC_ARGV` from inherited `--expose-gc`; corrected run excluded it. |
+| Citation audit | 2026-12-26 | `research/00-MASTER-SYNTHESIS.md` and domain reports | 1,619 package citations resolved to installed versions, paths, and line ranges; 0 invalid before cleanup. |
+| Reproducible benchmark harness | 2026-12-12 | `research/benchmarks/*.mjs` | 12 scripts retained: common utilities, local server, scenario runners, summarizers, validators, and proxy API probe. |
+| Probe manifests | 2026-12-12 | `research/_probe/package.json`, `research/_probe/package-lock.json` | Exact dependency graph retained after `node_modules` cleanup. |

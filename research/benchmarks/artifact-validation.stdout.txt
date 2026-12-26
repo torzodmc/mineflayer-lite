@@ -1,0 +1,19 @@
+{
+  "status": "pass",
+  "validatedAt": "2026-12-15T15:31:03.569Z",
+  "scenarioCount": 12,
+  "connectedClients": 108,
+  "verifiedChunks": 5292,
+  "zeroParseClients": 36,
+  "zeroParseBypasses": 1764,
+  "workerCycles": 5,
+  "csvRows": {
+    "perClientCsvLines": 108,
+    "scenarioCsvLines": 12,
+    "workerCsvLines": 5
+  },
+  "benchmarkAFinalStatus": "pass",
+  "benchmarkBFinalStatus": "pass",
+  "benchmarkBFinalRssDelta": 64942080,
+  "benchmarkBRssExactlyReturned": false
+}

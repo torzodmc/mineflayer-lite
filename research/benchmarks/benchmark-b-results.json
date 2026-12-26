@@ -1,0 +1,1416 @@
+{
+  "benchmark": "B",
+  "status": "pass",
+  "environment": {
+    "capturedAt": "2026-12-15T14:32:30.118Z",
+    "node": "v24.22.3",
+    "execPath": "C:\\Program Files\\nodejs\\node.exe",
+    "execArgv": [
+      "--expose-gc"
+    ],
+    "platform": "win32",
+    "arch": "x64",
+    "osType": "Windows_NT",
+    "osRelease": "10.0.26300",
+    "cpuModel": "Intel(R) Pentium(R) Gold G5400 CPU @ 3.70GHz",
+    "logicalCPUs": 4,
+    "totalMemoryBytes": 8440754176,
+    "freeMemoryBytes": 1712107520,
+    "pid": 9604,
+    "cwd": "E:\\mineflayer\\mineflayer-lite",
+    "packages": {
+      "minecraft-protocol": "1.68.0",
+      "mineflayer": "4.39.0",
+      "minecraft-data": "3.119.0",
+      "prismarine-auth": "3.1.1",
+      "prismarine-chunk": "1.41.0",
+      "prismarine-world": "3.7.0",
+      "protodef": "1.19.0",
+      "socks": "2.8.11",
+      "proxy-agent": "8.0.3",
+      "socks-proxy-agent": "10.1.0"
+    }
+  },
+  "methodology": {
+    "invocation": "node --expose-gc run-benchmark-b.mjs",
+    "cycles": 5,
+    "topology": "one coordinator process, one separate local mc.createServer child for all cycles, one new worker_threads Worker per cycle",
+    "workload": "Worker requires mineflayer, creates one genuine offline Mineflayer bot, performs local 1.20.4 login/configuration/play, receives login+position+window_items+49 map_chunk packets, and verifies 49 loaded world columns plus inventory",
+    "coldWarmDefinition": "cycle 1 is first/cold worker in this coordinator; cycles 2-5 are repeated-process-warm observations but still new Workers/new isolates with fresh module caches, not same-isolate warm require",
+    "termination": "await worker.terminate(), global.gc() in coordinator, await 200ms, then repeated post-gc samples",
+    "memoryScope": "coordinator RSS samples include all Workers in the coordinator process but exclude the separate server process; Worker v8 heap statistics are reported separately as the best available worker-isolate increment",
+    "reclamationCaution": "no 100% RSS reclamation guarantee; V8/Node/native allocators and the OS may retain pages"
+  },
+  "cycles": [
+    {
+      "cycle": 1,
+      "phase": "cold-first-worker",
+      "status": "pass",
+      "preCycle": {
+        "label": "cycle-1-pre",
+        "stable": {
+          "label": "cycle-1-pre",
+          "aggregation": "component-wise median of final 3 post-gc samples",
+          "rss": 55246848,
+          "heapUsed": 5638904,
+          "heapTotal": 7651328,
+          "external": 2747229,
+          "arrayBuffers": 209178
+        },
+        "samples": [
+          {
+            "label": "cycle-1-pre:gc-1",
+            "atMs": 155776581.8713,
+            "rss": 55246848,
+            "heapUsed": 5645616,
+            "heapTotal": 7651328,
+            "external": 2747225,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-1-pre:gc-2",
+            "atMs": 155776659.2135,
+            "rss": 55246848,
+            "heapUsed": 5638904,
+            "heapTotal": 8699904,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-1-pre:gc-3",
+            "atMs": 155776737.3114,
+            "rss": 55246848,
+            "heapUsed": 5638752,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-1-pre:gc-4",
+            "atMs": 155776815.4127,
+            "rss": 55250944,
+            "heapUsed": 5639304,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          }
+        ],
+        "elapsedMs": 306.1986999809742
+      },
+      "onlineBootMs": 76.67309999465942,
+      "parentOnlineToHydratedMs": 1043.5047000050545,
+      "started": {
+        "type": "worker-started",
+        "cycle": 1,
+        "threadId": 1,
+        "memory": {
+          "label": "worker-started",
+          "atMs": 155776917.9178,
+          "processMemoryUsage": {
+            "rss": 70537216,
+            "heapTotal": 11583488,
+            "heapUsed": 8083176,
+            "external": 3951088,
+            "arrayBuffers": 78305
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 8087752,
+            "total_heap_size": 11583488,
+            "heap_size_limit": 2348810240,
+            "external_memory": 3951128
+          }
+        }
+      },
+      "required": {
+        "type": "worker-required",
+        "cycle": 1,
+        "requireMs": 448.28900000452995,
+        "memory": {
+          "label": "after-require-mineflayer",
+          "atMs": 155777366.4661,
+          "processMemoryUsage": {
+            "rss": 93167616,
+            "heapTotal": 36634624,
+            "heapUsed": 23935144,
+            "external": 4642903,
+            "arrayBuffers": 146639
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 23731904,
+            "total_heap_size": 36634624,
+            "heap_size_limit": 2348810240,
+            "external_memory": 4642903
+          }
+        }
+      },
+      "hydrated": {
+        "type": "worker-hydrated",
+        "cycle": 1,
+        "threadId": 1,
+        "username": "w1x1",
+        "version": "1.20.4",
+        "chunkPackets": 49,
+        "loadedColumns": 49,
+        "positionPackets": 1,
+        "windowItemPackets": 1,
+        "loginPackets": 1,
+        "timings": {
+          "workerStartedAtMs": 155776917.324,
+          "requireMs": 448.28900000452995,
+          "createBotMs": 104.1617999970913,
+          "hydrationAfterCreateMs": 465.01960000395775,
+          "workerStartToHydratedMs": 1018.363999992609
+        },
+        "memory": {
+          "label": "after-full-hydration",
+          "atMs": 155777935.6444,
+          "processMemoryUsage": {
+            "rss": 135254016,
+            "heapTotal": 68067328,
+            "heapUsed": 48827680,
+            "external": 5963526,
+            "arrayBuffers": 1532798
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 48827920,
+            "total_heap_size": 68067328,
+            "heap_size_limit": 2348810240,
+            "external_memory": 5963526
+          }
+        },
+        "peaks": {
+          "processMemoryUsageMax": {
+            "rss": 135254016,
+            "heapUsed": 48827680,
+            "heapTotal": 68067328,
+            "external": 5963526,
+            "arrayBuffers": 1532798
+          },
+          "workerIsolateUsedHeapSizeMax": 48827920,
+          "workerIsolateTotalHeapSizeMax": 68067328,
+          "note": "processMemoryUsage/RSS is not claimed to be worker-only; worker isolate heap statistics are reported separately"
+        }
+      },
+      "workerIsolateHeapDelta": {
+        "used_heap_size": 40740168,
+        "total_heap_size": 56483840,
+        "external_memory": 2012398,
+        "array_buffers": null
+      },
+      "parentMemoryAtHydrated": {
+        "label": "cycle-1-hydrated",
+        "atMs": 155777935.952,
+        "rss": 135348224,
+        "heapUsed": 5976224,
+        "heapTotal": 7651328,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "terminateMs": 5.453599989414215,
+      "terminateExitCode": 1,
+      "peakProcessMemoryThroughTerminate": {
+        "rss": 134922240,
+        "heapUsed": 6018384,
+        "heapTotal": 7651328,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "peakProcessRssIncrementFromPreCycle": 79675392,
+      "afterTerminateGc200ms": {
+        "label": "cycle-1-after-terminate-gc-200ms",
+        "atMs": 155778151.1336,
+        "rss": 119742464,
+        "heapUsed": 5790768,
+        "heapTotal": 7651328,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "postCycle": {
+        "label": "cycle-1-post",
+        "stable": {
+          "label": "cycle-1-post",
+          "aggregation": "component-wise median of final 3 post-gc samples",
+          "rss": 119767040,
+          "heapUsed": 5784632,
+          "heapTotal": 7651328,
+          "external": 2747229,
+          "arrayBuffers": 209178
+        },
+        "samples": [
+          {
+            "label": "cycle-1-post:gc-1",
+            "atMs": 155778214.4414,
+            "rss": 119750656,
+            "heapUsed": 5783504,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-1-post:gc-2",
+            "atMs": 155778292.1193,
+            "rss": 119750656,
+            "heapUsed": 5784512,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-1-post:gc-3",
+            "atMs": 155778370.7568,
+            "rss": 119767040,
+            "heapUsed": 5784632,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-1-post:gc-4",
+            "atMs": 155778434.2367,
+            "rss": 119894016,
+            "heapUsed": 5785312,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          }
+        ],
+        "elapsedMs": 283.1917000114918
+      },
+      "deltaAfter200msFromPreCycle": {
+        "rss": 64495616,
+        "heapUsed": 151864,
+        "heapTotal": 0,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "deltaPostCycleFromPreCycle": {
+        "rss": 64520192,
+        "heapUsed": 145728,
+        "heapTotal": 0,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "deltaPostCycleFromInitialBaseline": {
+        "rss": 64520192,
+        "heapUsed": 145728,
+        "heapTotal": 0,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "rssExactlyEqualInitialBaseline": false
+    },
+    {
+      "cycle": 2,
+      "phase": "warm-repeat-new-isolate",
+      "status": "pass",
+      "preCycle": {
+        "label": "cycle-2-pre",
+        "stable": {
+          "label": "cycle-2-pre",
+          "aggregation": "component-wise median of final 3 post-gc samples",
+          "rss": 119177216,
+          "heapUsed": 5797240,
+          "heapTotal": 7651328,
+          "external": 2747229,
+          "arrayBuffers": 209178
+        },
+        "samples": [
+          {
+            "label": "cycle-2-pre:gc-1",
+            "atMs": 155778511.8812,
+            "rss": 119095296,
+            "heapUsed": 5797520,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-2-pre:gc-2",
+            "atMs": 155778590.0796,
+            "rss": 119173120,
+            "heapUsed": 5797120,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-2-pre:gc-3",
+            "atMs": 155778667.6879,
+            "rss": 119177216,
+            "heapUsed": 5797240,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-2-pre:gc-4",
+            "atMs": 155778745.9846,
+            "rss": 119177216,
+            "heapUsed": 5797648,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          }
+        ],
+        "elapsedMs": 310.31710001826286
+      },
+      "onlineBootMs": 42.5658999979496,
+      "parentOnlineToHydratedMs": 927.2164999842644,
+      "started": {
+        "type": "worker-started",
+        "cycle": 2,
+        "threadId": 2,
+        "memory": {
+          "label": "worker-started",
+          "atMs": 155778811.8347,
+          "processMemoryUsage": {
+            "rss": 125775872,
+            "heapTotal": 11583488,
+            "heapUsed": 8303760,
+            "external": 3951088,
+            "arrayBuffers": 78305
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 8308336,
+            "total_heap_size": 11583488,
+            "heap_size_limit": 2348810240,
+            "external_memory": 3951128
+          }
+        }
+      },
+      "required": {
+        "type": "worker-required",
+        "cycle": 2,
+        "requireMs": 433.62990000844,
+        "memory": {
+          "label": "after-require-mineflayer",
+          "atMs": 155779245.7141,
+          "processMemoryUsage": {
+            "rss": 130158592,
+            "heapTotal": 37421056,
+            "heapUsed": 22797144,
+            "external": 4642903,
+            "arrayBuffers": 146639
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 22801064,
+            "total_heap_size": 37421056,
+            "heap_size_limit": 2348810240,
+            "external_memory": 4642903
+          }
+        }
+      },
+      "hydrated": {
+        "type": "worker-hydrated",
+        "cycle": 2,
+        "threadId": 2,
+        "username": "w2x2",
+        "version": "1.20.4",
+        "chunkPackets": 49,
+        "loadedColumns": 49,
+        "positionPackets": 1,
+        "windowItemPackets": 1,
+        "loginPackets": 1,
+        "timings": {
+          "workerStartedAtMs": 155778810.9548,
+          "requireMs": 433.62990000844,
+          "createBotMs": 92.93519997596741,
+          "hydrationAfterCreateMs": 377.07289999723434,
+          "workerStartToHydratedMs": 904.8052999973297
+        },
+        "memory": {
+          "label": "after-full-hydration",
+          "atMs": 155779715.7167,
+          "processMemoryUsage": {
+            "rss": 136065024,
+            "heapTotal": 68435968,
+            "heapUsed": 39748960,
+            "external": 5963440,
+            "arrayBuffers": 1532712
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 39749200,
+            "total_heap_size": 68435968,
+            "heap_size_limit": 2348810240,
+            "external_memory": 5963440
+          }
+        },
+        "peaks": {
+          "processMemoryUsageMax": {
+            "rss": 136065024,
+            "heapUsed": 43778248,
+            "heapTotal": 68435968,
+            "external": 5963440,
+            "arrayBuffers": 1532712
+          },
+          "workerIsolateUsedHeapSizeMax": 43778472,
+          "workerIsolateTotalHeapSizeMax": 68435968,
+          "note": "processMemoryUsage/RSS is not claimed to be worker-only; worker isolate heap statistics are reported separately"
+        }
+      },
+      "workerIsolateHeapDelta": {
+        "used_heap_size": 31440864,
+        "total_heap_size": 56852480,
+        "external_memory": 2012312,
+        "array_buffers": null
+      },
+      "parentMemoryAtHydrated": {
+        "label": "cycle-2-hydrated",
+        "atMs": 155779715.9419,
+        "rss": 136065024,
+        "heapUsed": 6015104,
+        "heapTotal": 7651328,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "terminateMs": 4.121900022029877,
+      "terminateExitCode": 1,
+      "peakProcessMemoryThroughTerminate": {
+        "rss": 136306688,
+        "heapUsed": 6044912,
+        "heapTotal": 7651328,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "peakProcessRssIncrementFromPreCycle": 17129472,
+      "afterTerminateGc200ms": {
+        "label": "cycle-2-after-terminate-gc-200ms",
+        "atMs": 155779935.3213,
+        "rss": 119685120,
+        "heapUsed": 5852680,
+        "heapTotal": 7651328,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "postCycle": {
+        "label": "cycle-2-post",
+        "stable": {
+          "label": "cycle-2-post",
+          "aggregation": "component-wise median of final 3 post-gc samples",
+          "rss": 119742464,
+          "heapUsed": 5845264,
+          "heapTotal": 7651328,
+          "external": 2747229,
+          "arrayBuffers": 209178
+        },
+        "samples": [
+          {
+            "label": "cycle-2-post:gc-1",
+            "atMs": 155780013.7035,
+            "rss": 119701504,
+            "heapUsed": 5844584,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-2-post:gc-2",
+            "atMs": 155780091.9759,
+            "rss": 119738368,
+            "heapUsed": 5845176,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-2-post:gc-3",
+            "atMs": 155780169.0783,
+            "rss": 119742464,
+            "heapUsed": 5845264,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-2-post:gc-4",
+            "atMs": 155780246.5879,
+            "rss": 119742464,
+            "heapUsed": 5845672,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          }
+        ],
+        "elapsedMs": 311.2724999785423
+      },
+      "deltaAfter200msFromPreCycle": {
+        "rss": 507904,
+        "heapUsed": 55440,
+        "heapTotal": 0,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "deltaPostCycleFromPreCycle": {
+        "rss": 565248,
+        "heapUsed": 48024,
+        "heapTotal": 0,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "deltaPostCycleFromInitialBaseline": {
+        "rss": 64495616,
+        "heapUsed": 206360,
+        "heapTotal": 0,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "rssExactlyEqualInitialBaseline": false
+    },
+    {
+      "cycle": 3,
+      "phase": "warm-repeat-new-isolate",
+      "status": "pass",
+      "preCycle": {
+        "label": "cycle-3-pre",
+        "stable": {
+          "label": "cycle-3-pre",
+          "aggregation": "component-wise median of final 3 post-gc samples",
+          "rss": 119877632,
+          "heapUsed": 5854952,
+          "heapTotal": 7651328,
+          "external": 2747229,
+          "arrayBuffers": 209178
+        },
+        "samples": [
+          {
+            "label": "cycle-3-pre:gc-1",
+            "atMs": 155780323.7573,
+            "rss": 119848960,
+            "heapUsed": 5855856,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-3-pre:gc-2",
+            "atMs": 155780401.0159,
+            "rss": 119873536,
+            "heapUsed": 5854832,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-3-pre:gc-3",
+            "atMs": 155780480.1122,
+            "rss": 119877632,
+            "heapUsed": 5854952,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-3-pre:gc-4",
+            "atMs": 155780558.6501,
+            "rss": 119881728,
+            "heapUsed": 5855360,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          }
+        ],
+        "elapsedMs": 311.27210000157356
+      },
+      "onlineBootMs": 40.80640000104904,
+      "parentOnlineToHydratedMs": 902.3713000118732,
+      "started": {
+        "type": "worker-started",
+        "cycle": 3,
+        "threadId": 3,
+        "memory": {
+          "label": "worker-started",
+          "atMs": 155780619.9188,
+          "processMemoryUsage": {
+            "rss": 125050880,
+            "heapTotal": 11583488,
+            "heapUsed": 8307400,
+            "external": 3951088,
+            "arrayBuffers": 78305
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 8311976,
+            "total_heap_size": 11583488,
+            "heap_size_limit": 2348810240,
+            "external_memory": 3951128
+          }
+        }
+      },
+      "required": {
+        "type": "worker-required",
+        "cycle": 3,
+        "requireMs": 433.63869997859,
+        "memory": {
+          "label": "after-require-mineflayer",
+          "atMs": 155781053.8144,
+          "processMemoryUsage": {
+            "rss": 129818624,
+            "heapTotal": 37158912,
+            "heapUsed": 22926400,
+            "external": 4642903,
+            "arrayBuffers": 146639
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 22930320,
+            "total_heap_size": 37158912,
+            "heap_size_limit": 2348810240,
+            "external_memory": 4642903
+          }
+        }
+      },
+      "hydrated": {
+        "type": "worker-hydrated",
+        "cycle": 3,
+        "threadId": 3,
+        "username": "w3x3",
+        "version": "1.20.4",
+        "chunkPackets": 49,
+        "loadedColumns": 49,
+        "positionPackets": 1,
+        "windowItemPackets": 1,
+        "loginPackets": 1,
+        "timings": {
+          "workerStartedAtMs": 155780619.3313,
+          "requireMs": 433.63869997859,
+          "createBotMs": 91.89470002055168,
+          "hydrationAfterCreateMs": 355.97460001707077,
+          "workerStartToHydratedMs": 882.4045000076294
+        },
+        "memory": {
+          "label": "after-full-hydration",
+          "atMs": 155781501.6947,
+          "processMemoryUsage": {
+            "rss": 136634368,
+            "heapTotal": 68960256,
+            "heapUsed": 40676936,
+            "external": 5963440,
+            "arrayBuffers": 1532712
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 40677160,
+            "total_heap_size": 68960256,
+            "heap_size_limit": 2348810240,
+            "external_memory": 5963440
+          }
+        },
+        "peaks": {
+          "processMemoryUsageMax": {
+            "rss": 136634368,
+            "heapUsed": 40676936,
+            "heapTotal": 68960256,
+            "external": 5963440,
+            "arrayBuffers": 1532712
+          },
+          "workerIsolateUsedHeapSizeMax": 40677160,
+          "workerIsolateTotalHeapSizeMax": 68960256,
+          "note": "processMemoryUsage/RSS is not claimed to be worker-only; worker isolate heap statistics are reported separately"
+        }
+      },
+      "workerIsolateHeapDelta": {
+        "used_heap_size": 32365184,
+        "total_heap_size": 57376768,
+        "external_memory": 2012312,
+        "array_buffers": null
+      },
+      "parentMemoryAtHydrated": {
+        "label": "cycle-3-hydrated",
+        "atMs": 155781501.9164,
+        "rss": 136634368,
+        "heapUsed": 6065904,
+        "heapTotal": 7651328,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "terminateMs": 3.5366999804973602,
+      "terminateExitCode": 1,
+      "peakProcessMemoryThroughTerminate": {
+        "rss": 137797632,
+        "heapUsed": 6078256,
+        "heapTotal": 7651328,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "peakProcessRssIncrementFromPreCycle": 17920000,
+      "afterTerminateGc200ms": {
+        "label": "cycle-3-after-terminate-gc-200ms",
+        "atMs": 155781718.5031,
+        "rss": 120147968,
+        "heapUsed": 5885392,
+        "heapTotal": 7651328,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "postCycle": {
+        "label": "cycle-3-post",
+        "stable": {
+          "label": "cycle-3-post",
+          "aggregation": "component-wise median of final 3 post-gc samples",
+          "rss": 120238080,
+          "heapUsed": 5878088,
+          "heapTotal": 7651328,
+          "external": 2747229,
+          "arrayBuffers": 209178
+        },
+        "samples": [
+          {
+            "label": "cycle-3-post:gc-1",
+            "atMs": 155781797.8212,
+            "rss": 120147968,
+            "heapUsed": 5877408,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-3-post:gc-2",
+            "atMs": 155781875.3623,
+            "rss": 120225792,
+            "heapUsed": 5877968,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-3-post:gc-3",
+            "atMs": 155781954.0653,
+            "rss": 120238080,
+            "heapUsed": 5878088,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-3-post:gc-4",
+            "atMs": 155782030.7372,
+            "rss": 120238080,
+            "heapUsed": 5878496,
+            "heapTotal": 7651328,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          }
+        ],
+        "elapsedMs": 312.22510001063347
+      },
+      "deltaAfter200msFromPreCycle": {
+        "rss": 270336,
+        "heapUsed": 30440,
+        "heapTotal": 0,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "deltaPostCycleFromPreCycle": {
+        "rss": 360448,
+        "heapUsed": 23136,
+        "heapTotal": 0,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "deltaPostCycleFromInitialBaseline": {
+        "rss": 64991232,
+        "heapUsed": 239184,
+        "heapTotal": 0,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "rssExactlyEqualInitialBaseline": false
+    },
+    {
+      "cycle": 4,
+      "phase": "warm-repeat-new-isolate",
+      "status": "pass",
+      "preCycle": {
+        "label": "cycle-4-pre",
+        "stable": {
+          "label": "cycle-4-pre",
+          "aggregation": "component-wise median of final 3 post-gc samples",
+          "rss": 120537088,
+          "heapUsed": 5922632,
+          "heapTotal": 7913472,
+          "external": 2747229,
+          "arrayBuffers": 209178
+        },
+        "samples": [
+          {
+            "label": "cycle-4-pre:gc-1",
+            "atMs": 155782108.1344,
+            "rss": 120279040,
+            "heapUsed": 5913592,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-4-pre:gc-2",
+            "atMs": 155782185.8679,
+            "rss": 120524800,
+            "heapUsed": 5922632,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-4-pre:gc-3",
+            "atMs": 155782263.0182,
+            "rss": 120537088,
+            "heapUsed": 5922552,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-4-pre:gc-4",
+            "atMs": 155782341.8367,
+            "rss": 120537088,
+            "heapUsed": 5922960,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          }
+        ],
+        "elapsedMs": 310.2019999921322
+      },
+      "onlineBootMs": 37.22110000252724,
+      "parentOnlineToHydratedMs": 857.3819999992847,
+      "started": {
+        "type": "worker-started",
+        "cycle": 4,
+        "threadId": 4,
+        "memory": {
+          "label": "worker-started",
+          "atMs": 155782400.8163,
+          "processMemoryUsage": {
+            "rss": 125767680,
+            "heapTotal": 11583488,
+            "heapUsed": 8282440,
+            "external": 3951086,
+            "arrayBuffers": 78303
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 8287016,
+            "total_heap_size": 11583488,
+            "heap_size_limit": 2348810240,
+            "external_memory": 3951126
+          }
+        }
+      },
+      "required": {
+        "type": "worker-required",
+        "cycle": 4,
+        "requireMs": 434.3164999783039,
+        "memory": {
+          "label": "after-require-mineflayer",
+          "atMs": 155782835.3733,
+          "processMemoryUsage": {
+            "rss": 131059712,
+            "heapTotal": 37158912,
+            "heapUsed": 23268808,
+            "external": 4642903,
+            "arrayBuffers": 146639
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 23272728,
+            "total_heap_size": 37158912,
+            "heap_size_limit": 2348810240,
+            "external_memory": 4642903
+          }
+        }
+      },
+      "hydrated": {
+        "type": "worker-hydrated",
+        "cycle": 4,
+        "threadId": 4,
+        "username": "w4x4",
+        "version": "1.20.4",
+        "chunkPackets": 49,
+        "loadedColumns": 49,
+        "positionPackets": 1,
+        "windowItemPackets": 1,
+        "loginPackets": 1,
+        "timings": {
+          "workerStartedAtMs": 155782400.2298,
+          "requireMs": 434.3164999783039,
+          "createBotMs": 87.08970001339912,
+          "hydrationAfterCreateMs": 313.83160001039505,
+          "workerStartToHydratedMs": 836.117800027132
+        },
+        "memory": {
+          "label": "after-full-hydration",
+          "atMs": 155783236.3028,
+          "processMemoryUsage": {
+            "rss": 136556544,
+            "heapTotal": 68698112,
+            "heapUsed": 40693416,
+            "external": 5963440,
+            "arrayBuffers": 1532712
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 41117088,
+            "total_heap_size": 68698112,
+            "heap_size_limit": 2348810240,
+            "external_memory": 5963440
+          }
+        },
+        "peaks": {
+          "processMemoryUsageMax": {
+            "rss": 136556544,
+            "heapUsed": 40693416,
+            "heapTotal": 68698112,
+            "external": 5963440,
+            "arrayBuffers": 1532712
+          },
+          "workerIsolateUsedHeapSizeMax": 41117088,
+          "workerIsolateTotalHeapSizeMax": 68698112,
+          "note": "processMemoryUsage/RSS is not claimed to be worker-only; worker isolate heap statistics are reported separately"
+        }
+      },
+      "workerIsolateHeapDelta": {
+        "used_heap_size": 32830072,
+        "total_heap_size": 57114624,
+        "external_memory": 2012314,
+        "array_buffers": null
+      },
+      "parentMemoryAtHydrated": {
+        "label": "cycle-4-hydrated",
+        "atMs": 155783236.5213,
+        "rss": 136556544,
+        "heapUsed": 6114224,
+        "heapTotal": 7913472,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "terminateMs": 3.293700009584427,
+      "terminateExitCode": 1,
+      "peakProcessMemoryThroughTerminate": {
+        "rss": 136368128,
+        "heapUsed": 6126112,
+        "heapTotal": 7913472,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "peakProcessRssIncrementFromPreCycle": 15831040,
+      "afterTerminateGc200ms": {
+        "label": "cycle-4-after-terminate-gc-200ms",
+        "atMs": 155783450.9911,
+        "rss": 119754752,
+        "heapUsed": 5945400,
+        "heapTotal": 7913472,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "postCycle": {
+        "label": "cycle-4-post",
+        "stable": {
+          "label": "cycle-4-post",
+          "aggregation": "component-wise median of final 3 post-gc samples",
+          "rss": 119791616,
+          "heapUsed": 5938192,
+          "heapTotal": 7913472,
+          "external": 2747229,
+          "arrayBuffers": 209178
+        },
+        "samples": [
+          {
+            "label": "cycle-4-post:gc-1",
+            "atMs": 155783528.7816,
+            "rss": 119771136,
+            "heapUsed": 5937512,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-4-post:gc-2",
+            "atMs": 155783607.0175,
+            "rss": 119787520,
+            "heapUsed": 5938072,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-4-post:gc-3",
+            "atMs": 155783684.6982,
+            "rss": 119791616,
+            "heapUsed": 5938192,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-4-post:gc-4",
+            "atMs": 155783762.7445,
+            "rss": 119803904,
+            "heapUsed": 5938600,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          }
+        ],
+        "elapsedMs": 311.7161000072956
+      },
+      "deltaAfter200msFromPreCycle": {
+        "rss": -782336,
+        "heapUsed": 22768,
+        "heapTotal": 0,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "deltaPostCycleFromPreCycle": {
+        "rss": -745472,
+        "heapUsed": 15560,
+        "heapTotal": 0,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "deltaPostCycleFromInitialBaseline": {
+        "rss": 64544768,
+        "heapUsed": 299288,
+        "heapTotal": 262144,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "rssExactlyEqualInitialBaseline": false
+    },
+    {
+      "cycle": 5,
+      "phase": "warm-repeat-new-isolate",
+      "status": "pass",
+      "preCycle": {
+        "label": "cycle-5-pre",
+        "stable": {
+          "label": "cycle-5-pre",
+          "aggregation": "component-wise median of final 3 post-gc samples",
+          "rss": 119918592,
+          "heapUsed": 5942792,
+          "heapTotal": 7913472,
+          "external": 2747229,
+          "arrayBuffers": 209178
+        },
+        "samples": [
+          {
+            "label": "cycle-5-pre:gc-1",
+            "atMs": 155783839.3785,
+            "rss": 119914496,
+            "heapUsed": 5943584,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-5-pre:gc-2",
+            "atMs": 155783916.7043,
+            "rss": 119914496,
+            "heapUsed": 5942560,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-5-pre:gc-3",
+            "atMs": 155783995.204,
+            "rss": 119918592,
+            "heapUsed": 5942792,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-5-pre:gc-4",
+            "atMs": 155784072.2414,
+            "rss": 119918592,
+            "heapUsed": 5943088,
+            "heapTotal": 7913472,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          }
+        ],
+        "elapsedMs": 308.54289999604225
+      },
+      "onlineBootMs": 35.60080000758171,
+      "parentOnlineToHydratedMs": 849.2809999883175,
+      "started": {
+        "type": "worker-started",
+        "cycle": 5,
+        "threadId": 5,
+        "memory": {
+          "label": "worker-started",
+          "atMs": 155784131.4176,
+          "processMemoryUsage": {
+            "rss": 126013440,
+            "heapTotal": 11583488,
+            "heapUsed": 8293464,
+            "external": 3951088,
+            "arrayBuffers": 78305
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 8298040,
+            "total_heap_size": 11583488,
+            "heap_size_limit": 2348810240,
+            "external_memory": 3951128
+          }
+        }
+      },
+      "required": {
+        "type": "worker-required",
+        "cycle": 5,
+        "requireMs": 430.5561999976635,
+        "memory": {
+          "label": "after-require-mineflayer",
+          "atMs": 155784562.2219,
+          "processMemoryUsage": {
+            "rss": 130248704,
+            "heapTotal": 36896768,
+            "heapUsed": 22868040,
+            "external": 4642903,
+            "arrayBuffers": 146639
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 22871960,
+            "total_heap_size": 36896768,
+            "heap_size_limit": 2348810240,
+            "external_memory": 4642903
+          }
+        }
+      },
+      "hydrated": {
+        "type": "worker-hydrated",
+        "cycle": 5,
+        "threadId": 5,
+        "username": "w5x5",
+        "version": "1.20.4",
+        "chunkPackets": 49,
+        "loadedColumns": 49,
+        "positionPackets": 1,
+        "windowItemPackets": 1,
+        "loginPackets": 1,
+        "timings": {
+          "workerStartedAtMs": 155784130.8229,
+          "requireMs": 430.5561999976635,
+          "createBotMs": 93.94279998540878,
+          "hydrationAfterCreateMs": 300.82339999079704,
+          "workerStartToHydratedMs": 826.2055999934673
+        },
+        "memory": {
+          "label": "after-full-hydration",
+          "atMs": 155784956.9885,
+          "processMemoryUsage": {
+            "rss": 136921088,
+            "heapTotal": 69222400,
+            "heapUsed": 40572080,
+            "external": 5963440,
+            "arrayBuffers": 1532712
+          },
+          "workerIsolateHeapStatistics": {
+            "used_heap_size": 40572304,
+            "total_heap_size": 69222400,
+            "heap_size_limit": 2348810240,
+            "external_memory": 5963440
+          }
+        },
+        "peaks": {
+          "processMemoryUsageMax": {
+            "rss": 136921088,
+            "heapUsed": 40572080,
+            "heapTotal": 69222400,
+            "external": 5963440,
+            "arrayBuffers": 1532712
+          },
+          "workerIsolateUsedHeapSizeMax": 40572304,
+          "workerIsolateTotalHeapSizeMax": 69222400,
+          "note": "processMemoryUsage/RSS is not claimed to be worker-only; worker isolate heap statistics are reported separately"
+        }
+      },
+      "workerIsolateHeapDelta": {
+        "used_heap_size": 32274264,
+        "total_heap_size": 57638912,
+        "external_memory": 2012312,
+        "array_buffers": null
+      },
+      "parentMemoryAtHydrated": {
+        "label": "cycle-5-hydrated",
+        "atMs": 155784957.2009,
+        "rss": 136921088,
+        "heapUsed": 6143880,
+        "heapTotal": 8175616,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "terminateMs": 4.2976000010967255,
+      "terminateExitCode": 1,
+      "peakProcessMemoryThroughTerminate": {
+        "rss": 136548352,
+        "heapUsed": 6596800,
+        "heapTotal": 8175616,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "peakProcessRssIncrementFromPreCycle": 16629760,
+      "afterTerminateGc200ms": {
+        "label": "cycle-5-after-terminate-gc-200ms",
+        "atMs": 155785169.0785,
+        "rss": 120143872,
+        "heapUsed": 6007304,
+        "heapTotal": 8175616,
+        "external": 2747229,
+        "arrayBuffers": 209178
+      },
+      "postCycle": {
+        "label": "cycle-5-post",
+        "stable": {
+          "label": "cycle-5-post",
+          "aggregation": "component-wise median of final 3 post-gc samples",
+          "rss": 120188928,
+          "heapUsed": 6000040,
+          "heapTotal": 8175616,
+          "external": 2747229,
+          "arrayBuffers": 209178
+        },
+        "samples": [
+          {
+            "label": "cycle-5-post:gc-1",
+            "atMs": 155785247.1346,
+            "rss": 120188928,
+            "heapUsed": 5999360,
+            "heapTotal": 8175616,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-5-post:gc-2",
+            "atMs": 155785325.1151,
+            "rss": 120188928,
+            "heapUsed": 5999920,
+            "heapTotal": 8175616,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-5-post:gc-3",
+            "atMs": 155785403.1916,
+            "rss": 120188928,
+            "heapUsed": 6000040,
+            "heapTotal": 8175616,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          },
+          {
+            "label": "cycle-5-post:gc-4",
+            "atMs": 155785481.4254,
+            "rss": 120197120,
+            "heapUsed": 6000448,
+            "heapTotal": 8175616,
+            "external": 2747229,
+            "arrayBuffers": 209178
+          }
+        ],
+        "elapsedMs": 312.33590000867844
+      },
+      "deltaAfter200msFromPreCycle": {
+        "rss": 225280,
+        "heapUsed": 64512,
+        "heapTotal": 262144,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "deltaPostCycleFromPreCycle": {
+        "rss": 270336,
+        "heapUsed": 57248,
+        "heapTotal": 262144,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "deltaPostCycleFromInitialBaseline": {
+        "rss": 64942080,
+        "heapUsed": 361136,
+        "heapTotal": 524288,
+        "external": 0,
+        "arrayBuffers": 0
+      },
+      "rssExactlyEqualInitialBaseline": false
+    }
+  ],
+  "rssReclamationObservation": {
+    "initialBaselineRss": 55246848,
+    "finalPostCycleRss": 120188928,
+    "deltaBytes": 64942080,
+    "exactlyReturned": false,
+    "interpretation": "exact numeric observation only; equality is not required for PASS and no full-reclamation guarantee is made"
+  },
+  "server": {
+    "type": "server-sample",
+    "joins": 5,
+    "disconnects": 5,
+    "memory": {
+      "label": "server-final",
+      "stable": {
+        "label": "server-final",
+        "aggregation": "component-wise median of final 3 post-gc samples",
+        "rss": 127021056,
+        "heapUsed": 33279472,
+        "heapTotal": 38060032,
+        "external": 3570991,
+        "arrayBuffers": 608475
+      },
+      "samples": [
+        {
+          "label": "server-final:gc-1",
+          "atMs": 155785575.3971,
+          "rss": 127262720,
+          "heapUsed": 33452896,
+          "heapTotal": 104382464,
+          "external": 4431477,
+          "arrayBuffers": 608475
+        },
+        {
+          "label": "server-final:gc-2",
+          "atMs": 155785668.7799,
+          "rss": 126697472,
+          "heapUsed": 33437712,
+          "heapTotal": 104120320,
+          "external": 3570991,
+          "arrayBuffers": 608475
+        },
+        {
+          "label": "server-final:gc-3",
+          "atMs": 155785762.5343,
+          "rss": 127021056,
+          "heapUsed": 33431584,
+          "heapTotal": 38060032,
+          "external": 3570991,
+          "arrayBuffers": 608475
+        },
+        {
+          "label": "server-final:gc-4",
+          "atMs": 155785856.8316,
+          "rss": 127066112,
+          "heapUsed": 33270024,
+          "heapTotal": 38060032,
+          "external": 3570991,
+          "arrayBuffers": 608475
+        },
+        {
+          "label": "server-final:gc-5",
+          "atMs": 155785949.008,
+          "rss": 126976000,
+          "heapUsed": 33279472,
+          "heapTotal": 37797888,
+          "external": 3570991,
+          "arrayBuffers": 608475
+        }
+      ],
+      "elapsedMs": 465.7908000051975
+    },
+    "serverErrors": [],
+    "closed": {
+      "type": "closed",
+      "joins": 5,
+      "disconnects": 5,
+      "serverErrors": []
+    },
+    "output": {
+      "stdout": "",
+      "stderr": ""
+    },
+    "isolation": "separate process; excluded from coordinator/worker memory deltas"
+  },
+  "completedAt": "2026-12-15T14:32:40.343Z"
+}

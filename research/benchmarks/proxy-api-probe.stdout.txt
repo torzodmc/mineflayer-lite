@@ -1,0 +1,12 @@
+PROXY_PROBE_ENVIRONMENT {"capturedAt":"2026-12-15T14:42:13.975Z","node":"v24.22.3","execPath":"C:\\Program Files\\nodejs\\node.exe","execArgv":[],"platform":"win32","arch":"x64","osType":"Windows_NT","osRelease":"10.0.26300","cpuModel":"Intel(R) Pentium(R) Gold G5400 CPU @ 3.70GHz","logicalCPUs":4,"totalMemoryBytes":8440754176,"freeMemoryBytes":1835311104,"pid":9604,"cwd":"E:\\mineflayer\\mineflayer-lite","packages":{"minecraft-protocol":"1.68.0","mineflayer":"4.39.0","minecraft-data":"3.119.0","prismarine-auth":"3.1.1","prismarine-chunk":"1.41.0","prismarine-world":"3.7.0","protodef":"1.19.0","socks":"2.8.11","proxy-agent":"8.0.3","socks-proxy-agent":"10.1.0"}}
+proxy-agent-supported-protocols {"http":2,"https":2,"socks":2,"socks4":2,"socks4a":2,"socks5":2,"socks5h":2,"pac+data":2,"pac+file":2,"pac+ftp":2,"pac+http":2,"pac+https":2}
+require-proxy-agent-v8-shape {"typeof":"object","keys":["ProxyAgent","proxies"],"hasNamedProxyAgent":true}
+nmp-legacy-constructor-with-v8 {"status":"failed-as-version-mismatch-evidence","name":"TypeError","message":"LegacyConstructor is not a constructor"}
+uri-socks {"shouldLookup":false,"proxy":{"host":"127.0.0.1","port":1080,"type":5},"decodedUserId":"user@name","decodedPassword":"pass@word"}
+uri-socks4 {"shouldLookup":true,"proxy":{"host":"127.0.0.1","port":1080,"type":4},"decodedUserId":"user@name","decodedPassword":"pass@word"}
+uri-socks4a {"shouldLookup":false,"proxy":{"host":"127.0.0.1","port":1080,"type":4},"decodedUserId":"user@name","decodedPassword":"pass@word"}
+uri-socks5 {"shouldLookup":true,"proxy":{"host":"127.0.0.1","port":1080,"type":5},"decodedUserId":"user@name","decodedPassword":"pass@word"}
+uri-socks5h {"shouldLookup":false,"proxy":{"host":"127.0.0.1","port":1080,"type":5},"decodedUserId":"user@name","decodedPassword":"pass@word"}
+proxy-agent-routing-http {"getProxyForUrl":"http://user%40name:pass%40word@127.0.0.1:8080","cacheAgentsBeforeRequest":0,"note":"No request was sent; source audit establishes Basic userinfo handling and CONNECT behavior"}
+proxy-agent-routing-https {"getProxyForUrl":"https://user%40name:pass%40word@127.0.0.1:8080","cacheAgentsBeforeRequest":0,"note":"No request was sent; source audit establishes Basic userinfo handling and CONNECT behavior"}
+PROXY_PROBE_COMPLETE {"status":"pass","externalNetwork":false}

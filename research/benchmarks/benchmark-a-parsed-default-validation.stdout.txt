@@ -1,0 +1,43 @@
+{
+  "status": "pass",
+  "validatedAt": "2026-12-15T17:17:55.200Z",
+  "scenarioFamily": "nmp-parsed-default",
+  "scenarios": [
+    {
+      "count": 1,
+      "status": "pass"
+    },
+    {
+      "count": 10,
+      "status": "pass"
+    },
+    {
+      "count": 25,
+      "status": "pass"
+    }
+  ],
+  "connectedClients": 36,
+  "verifiedChunks": 1764,
+  "parsedPacketsRetained": 0,
+  "rawPacketsRetained": 0,
+  "rawBytesRetained": 0,
+  "csvRows": {
+    "scenarioCsvRows": 3,
+    "perClientCsvRows": 36
+  },
+  "originalEvidenceUnchanged": true,
+  "reportCrossCheck": "all baseline/final RSS, five memory deltas per scenario, and rounded load times match benchmark-a-parsed-default-results.json",
+  "originalEvidenceSha256": {
+    "benchmark-a-results.json": "86b1d407d5cd6ce08791ed236be471400f2ea91e404ddb0eb07e6b38838a2856",
+    "benchmark-a.stdout.txt": "45dd22d994a97b3e52eae9819e3a2708d614d32befe3f66a3439550eec693520",
+    "benchmark-a.stdout.utf8.txt": "a745136c75824f9ca4d4f73417751ab542c1f890e1161bfc2bfecc52495335a8",
+    "benchmark-a-per-client.csv": "6f28c1b34321f4ce3c5790a7be592a1f6491bbeae5041148aea6d9fed295575f",
+    "benchmark-a-scenario-summary.csv": "d70eed64cced815e87a415da7a424143387eda8be631611c1c38eb2524585a03",
+    "artifact-validation.stdout.txt": "e38c8fd7bac98e7d8b5c3d6d776d96df02bb187563cff987ca835f7cdf33894d",
+    "benchmark-summary.json": "d860bc7ddc6bd8c39f14ac6c9159385fac8d45f1ea5746287161bc0719792a97",
+    "benchmark-summary.stdout.txt": "398541b267f59df64615f6f9b2e0a5c1796a3267e4d3c83ea9d9d872196fed19",
+    "benchmark-b-results.json": "52f15babb69066c85b03761fa749753578cef9e8f3f40a04725fda9161f56f4b",
+    "benchmark-b.stdout.txt": "19252afb51823ddafd2148dad5ccaa3bdf4e0a5e6bd0a4326c6fdc2f7f597544",
+    "benchmark-b-cycle-summary.csv": "cedf4a58b4952d01274e4d10ee93e7e00c3fd1e1b254a8f6c943bc9a171b0441"
+  }
+}
