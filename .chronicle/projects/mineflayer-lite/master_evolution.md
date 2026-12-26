@@ -218,6 +218,7 @@ Version 1 is a single research version, but its internal history is a sequence o
 ## 5. Comprehensive Version Progression Log
 
 
+
 ### Version 1 — Foundation & Initial Architecture (`in_progress`)
 
 **Created:** 2026-12-26  
@@ -244,6 +245,13 @@ Version 1 is a single research version, but its internal history is a sequence o
 - Run live proxy and Microsoft-account authentication tests.
 - Run a production-router Tier 0 benchmark with the real recorder and required control packets at 50+ bots, with repeated long soak cycles and separate RSS/heap/external measurements.
 - **Version 1** (2026-12-26): Completed. (Active development advanced to Version 2).
+
+### Version 2 — Foundations, Tier 0 Pre-ProtoDef Core & Bounded Recorder (`completed`)
+
+**Created:** 2026-12-26 | **Completed:** 2026-12-26  
+**Deliverables:** ESM NodeNext package scaffold with exact dependency pins; `src/core/*` (types with unified `EpochId = string`, 27-class error taxonomy, exact version capability matrix, bounded VarInt/coord readers, buffer ownership guard, 5-category `MemoryLedger`); `src/tier0/*` (`SchemaIdentity` cache-isolation guard, `PreProtodefRouter`, pinned `LiteNmpClient`, permanent `Tier0ControlPlane`, `WriteArbiter`, singular `Tier0ChatService`); `src/recorder/*` (atomic SHA-256 manifest codec, `MemoryChunkStore` & `AppendOnlyChunkStore`, equipment-clone-safe `EntityRecorder`, `InventoryRecorder`, `PassiveStateRecorder`); offline `egress-guard` and `LoopbackMcServer`.  
+**Verification:** `npm run build` exit 0; `npm test` **39/39 PASS** (26 L1 + 13 L2 across `1.20.2`, `1.20.4`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.11`, `26.1` covering `G0`, `G1`, `I01`–`I04`, `C14`, `U1`–`U2`, `U6`, `U11`, `U14`–`U15`, `U17`, `U06`–`U09`).
+- **Version 2** (2026-12-26): Completed. (Active development advanced to Version 3).
 
 ---
 

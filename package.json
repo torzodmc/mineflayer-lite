@@ -1,0 +1,69 @@
+{
+  "name": "mineflayer-lite",
+  "version": "0.2.0",
+  "description": "3-tier lazy-hydration Minecraft Java Edition bot framework built on node-minecraft-protocol and worker_threads",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./tasks": {
+      "types": "./dist/tasks.d.ts",
+      "default": "./dist/tasks.js"
+    },
+    "./worker-entry": "./dist/tier2/worker-entry.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "assets",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "build:test": "tsc -p tsconfig.test.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test:l1": "tsc -p tsconfig.test.json && node --test --test-concurrency=2 \"dist-test/test/l1/**/*.test.js\"",
+    "test:l2": "tsc -p tsconfig.test.json && node --test --test-concurrency=2 \"dist-test/test/l2/**/*.test.js\"",
+    "test:l3": "tsc -p tsconfig.test.json && node --test --test-concurrency=1 \"dist-test/test/l3/**/*.test.js\"",
+    "test:pkg": "tsc -p tsconfig.test.json && node --test --test-concurrency=1 \"dist-test/test/packaging/**/*.test.js\"",
+    "test": "tsc -p tsconfig.test.json && node --test --test-concurrency=2 \"dist-test/test/l1/**/*.test.js\" \"dist-test/test/l2/**/*.test.js\"",
+    "check:package": "npm run build && npm run typecheck && npm test && npm pack --dry-run",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "minecraft-data": "3.119.0",
+    "minecraft-protocol": "1.68.0",
+    "mineflayer": "4.39.0",
+    "prismarine-chat": "1.13.0",
+    "prismarine-chunk": "1.41.0",
+    "prismarine-item": "1.18.0",
+    "prismarine-registry": "1.12.0",
+    "prismarine-world": "3.7.0",
+    "proxy-agent": "8.0.3",
+    "socks": "2.8.11"
+  },
+  "peerDependencies": {
+    "mineflayer-pathfinder": "2.4.5"
+  },
+  "peerDependenciesMeta": {
+    "mineflayer-pathfinder": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "mineflayer-pathfinder": "2.4.5",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  },
+  "license": "MIT"
+}
