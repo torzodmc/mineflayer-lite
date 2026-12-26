@@ -39,6 +39,13 @@ import {
 import type { SlotHashAdapter } from '../tier1/hashed-slot.js'
 import { ConnectionSupervisor } from '../transport/connection-supervisor.js'
 import type { SrvRecord } from '../transport/srv-planner.js'
+import {
+  HandoffManager,
+  type HydrateOptions,
+  type HydrationHandle,
+  type QuarantineReason,
+} from '../tier2/handoff-manager.js'
+import type { WorkerLaunchSpec } from '../tier2/launch-spec.js'
 
 export type LiteBotEvent =
   | { readonly type: 'state'; readonly from: BotLifecycle; readonly to: BotLifecycle; readonly reason?: unknown }
@@ -82,6 +89,11 @@ export interface ConnectOptions {
   readonly autoRespawn?: boolean
   readonly onChat?: (ev: LiteChatEvent) => void
   readonly tickIntervalMs?: number
+  readonly workerLaunchSpec?: WorkerLaunchSpec
+  readonly heartbeatIntervalMs?: number
+  readonly heartbeatMissLimit?: number
+  readonly maxInFlightBytes?: number
+  readonly crashCloseWindowPolicy?: 'none' | 'close-once-if-owned'
 }
 
 export interface Tier2HandoffDriver {
@@ -106,11 +118,13 @@ export interface LiteBot {
   readonly controlPlane: Tier0ControlPlane
   readonly chatService: Tier0ChatService
   readonly scopeManager: ScopeManager
+  readonly handoff: HandoffManager
+  readonly quarantineReason: QuarantineReason | null
   respawn(options?: { signal?: AbortSignal }): Promise<WriteReceipt>
   intercept(options: InterceptOptions): Promise<MountHandle<InterceptorHandle>>
   mount<M>(module: Tier1Module<M>, options?: MountOptions): Promise<MountHandle<M>>
   attachHandoffDriver(driver: Tier2HandoffDriver): void
-  hydrate<H = unknown>(options: unknown): Promise<H>
+  hydrate(options?: HydrateOptions): Promise<HydrationHandle>
   dehydrate(options?: { timeoutMs?: number; reason?: unknown }): Promise<void>
   disconnect(reason?: unknown): Promise<void>
 }
@@ -133,6 +147,7 @@ export class LiteBotImpl implements LiteBot {
   readonly controlPlane: Tier0ControlPlane
   readonly chatService: Tier0ChatService
   readonly scopeManager: ScopeManager
+  readonly handoff: HandoffManager
 
   private readonly rawClient: LiteNmpClientInstance
   private readonly supervisor: ConnectionSupervisor
@@ -161,6 +176,11 @@ export class LiteBotImpl implements LiteBot {
     ledger: MemoryLedger
     baseReservation: ReturnType<MemoryLedger['reserve']>
     options: ConnectOptions
+    recorder: PassiveStateRecorder
+    arbiter: WriteArbiter
+    controlPlane: Tier0ControlPlane
+    chatService: Tier0ChatService
+    earlySelfEntityId: number
   }) {
     this.botId = args.botId
     this.epoch = args.epoch
@@ -169,6 +189,11 @@ export class LiteBotImpl implements LiteBot {
     this.supervisor = args.supervisor
     this.ledger = args.ledger
     this.baseReservation = args.baseReservation
+    this.recorder = args.recorder
+    this.arbiter = args.arbiter
+    this.controlPlane = args.controlPlane
+    this.chatService = args.chatService
+    this.selfEntityId = args.earlySelfEntityId
 
     this.events = {
       on: (event, listener) => {
@@ -186,42 +211,6 @@ export class LiteBotImpl implements LiteBot {
         }
       },
     }
-
-    this.recorder = new PassiveStateRecorder({
-      epoch: this.epoch,
-      username: args.options.username,
-      schema: this.rawClient.schemaIdentity,
-      entityMode: args.options.entityMode ?? 'players-only',
-      enableCompactAll: args.options.enableCompactAll,
-      chunkStore: args.options.chunkStore,
-      chunkOptions: args.options.chunkOptions,
-      memoryLedger: this.ledger,
-      botId: this.botId,
-    })
-
-    this.arbiter = new WriteArbiter({
-      epoch: this.epoch,
-      sink: this.rawClient,
-      onAccepted: (entry) => this.recorder.recordOutboundAccepted(entry),
-    })
-
-    this.controlPlane = new Tier0ControlPlane({
-      version: this.version,
-      resourcePackPolicy: args.options.resourcePackPolicy,
-      cookieStore: this.supervisor.cookieStore,
-      tickIntervalMs: args.options.tickIntervalMs,
-    })
-    this.controlPlane.attach(this.rawClient, (name, params) => {
-      this.arbiter.submitReserved(name, params, this.rawClient.currentSeq)
-    })
-
-    this.chatService = new Tier0ChatService({
-      epoch: this.epoch,
-      version: this.version,
-      arbiter: this.arbiter,
-      signingContext: args.options.signingContext,
-    })
-    this.chatService.attach(this.rawClient)
 
     this.scopeManager = new ScopeManager({
       rawClient: this.rawClient,
@@ -244,43 +233,29 @@ export class LiteBotImpl implements LiteBot {
     const rootHandle = this.scopeManager.createRootScope()
     this.client = rootHandle.module
 
+    this.handoff = new HandoffManager({
+      launchSpec: args.options.workerLaunchSpec,
+      memoryLedger: this.ledger,
+      botId: this.botId,
+      epoch: this.epoch,
+      version: this.version,
+      username: args.options.username,
+      rawClient: this.rawClient,
+      recorder: this.recorder,
+      arbiter: this.arbiter,
+      controlPlane: this.controlPlane,
+      chatService: this.chatService,
+      scopeManager: this.scopeManager,
+      onLifecycleChange: (next, reason) => this.setLifecycle(next, reason),
+      heartbeatIntervalMs: args.options.heartbeatIntervalMs,
+      heartbeatMissLimit: args.options.heartbeatMissLimit,
+      maxInFlightBytes: args.options.maxInFlightBytes,
+      crashCloseWindowPolicy: args.options.crashCloseWindowPolicy,
+    })
+    this.handoffDriver = this.handoff
+
     this.rawClient.on('login', (p: { entityId?: number }) => {
       if (typeof p?.entityId === 'number') this.selfEntityId = p.entityId
-    })
-
-    this.rawClient.on('tier0:record', (rec: Tier0Record) => {
-      try {
-        if (rec.kind === 'PACKET') {
-          this.recorder.recordInbound(
-            {
-              epoch: rec.frame.epoch,
-              seq: rec.frame.seq,
-              observedMonoMs: rec.frame.observedMonoMs,
-              observedWallMs: rec.frame.observedWallMs,
-              phase: rec.frame.phase,
-              name: rec.frame.name,
-              numericId: rec.frame.numericId,
-              idBytes: rec.frame.idBytes,
-              payload: rec.frame.payload,
-              params: rec.params,
-              bundleDepth: 0,
-            },
-            rec.params,
-          )
-        } else if (rec.kind === 'STATE') {
-          this.recorder.recordStateTransition(rec.from, rec.to, rec.seq)
-        } else if (rec.kind === 'LIFECYCLE') {
-          this.recorder.recordLifecycle(rec.event, rec.seq)
-        }
-      } catch (err) {
-        const opErr =
-          err instanceof OperationalError
-            ? err
-            : new OperationalError(String(err), { code: 'RECORDER_ERROR', botId: this.botId, cause: err })
-        this.errors.push(opErr)
-        this.emitDiag({ type: 'error', error: opErr, fatal: true })
-        void this.disconnect('recorderOverflow')
-      }
     })
 
     this.rawClient.on('end', (reason?: string) => {
@@ -298,6 +273,18 @@ export class LiteBotImpl implements LiteBot {
     const botId = options.botId ?? `bot-${randomUUID().slice(0, 8)}`
     // Reserve base Tier 0 footprint before creating socket (research/06 §10.2)
     const baseReservation = ledger.reserve(botId, { modelBytes: 1024 * 1024, journalBytes: 256 * 1024 })
+
+    interface AttachedTier0 {
+      recorder: PassiveStateRecorder
+      arbiter: WriteArbiter
+      controlPlane: Tier0ControlPlane
+      chatService: Tier0ChatService
+      selfEntityId: number
+      cleanupTemp(): void
+    }
+    let activeTier0: AttachedTier0 | null = null
+    let boundBot: LiteBotImpl | null = null
+
     const supervisor = new ConnectionSupervisor({
       host: options.host,
       port: options.port,
@@ -311,10 +298,99 @@ export class LiteBotImpl implements LiteBot {
       allowSrv: options.allowSrv,
       resolveSrv: options.resolveSrv,
       connectTimeoutMs: options.timeoutMs,
+      onClientCreated: (rawClient, epoch) => {
+        // Attach PassiveStateRecorder, WriteArbiter, ControlPlane & ChatService BEFORE LOGIN/CONFIGURATION
+        // so 100% of CONFIGURATION registry_data/tags/cookies/resource_packs are captured from sequence 1!
+        activeTier0?.cleanupTemp()
+
+        const recorder = new PassiveStateRecorder({
+          epoch,
+          username: options.username,
+          schema: rawClient.schemaIdentity,
+          entityMode: options.entityMode ?? 'players-only',
+          enableCompactAll: options.enableCompactAll,
+          chunkStore: options.chunkStore,
+          chunkOptions: options.chunkOptions,
+          memoryLedger: ledger,
+          botId,
+        })
+        const arbiter = new WriteArbiter({
+          epoch,
+          sink: rawClient,
+          onAccepted: (entry) => recorder.recordOutboundAccepted(entry),
+        })
+        const controlPlane = new Tier0ControlPlane({
+          version: options.version,
+          resourcePackPolicy: options.resourcePackPolicy,
+          cookieStore: supervisor.cookieStore,
+          tickIntervalMs: options.tickIntervalMs,
+        })
+        controlPlane.attach(rawClient, (name, params) => {
+          arbiter.submitReserved(name, params, rawClient.currentSeq)
+        })
+        const chatService = new Tier0ChatService({
+          epoch,
+          version: options.version,
+          arbiter,
+          signingContext: options.signingContext,
+        })
+        chatService.attach(rawClient)
+
+        const stateHolder: AttachedTier0 = {
+          recorder,
+          arbiter,
+          controlPlane,
+          chatService,
+          selfEntityId: 0,
+          cleanupTemp: () => {
+            rawClient.removeListener('tier0:record', onRecord)
+            rawClient.removeListener('login', onEarlyLogin)
+            controlPlane.dispose()
+            chatService.dispose()
+          },
+        }
+        const onEarlyLogin = (p: { entityId?: number }) => {
+          if (typeof p?.entityId === 'number') stateHolder.selfEntityId = p.entityId
+        }
+        const onRecord = (rec: Tier0Record) => {
+          try {
+            if (rec.kind === 'PACKET') {
+              recorder.recordInbound(
+                {
+                  epoch: rec.frame.epoch,
+                  seq: rec.frame.seq,
+                  observedMonoMs: rec.frame.observedMonoMs,
+                  observedWallMs: rec.frame.observedWallMs,
+                  phase: rec.frame.phase,
+                  name: rec.frame.name,
+                  numericId: rec.frame.numericId,
+                  idBytes: rec.frame.idBytes,
+                  payload: rec.frame.payload,
+                  params: rec.params,
+                  bundleDepth: 0,
+                },
+                rec.params,
+              )
+            } else if (rec.kind === 'STATE') {
+              recorder.recordStateTransition(rec.from, rec.to, rec.seq)
+            } else if (rec.kind === 'LIFECYCLE') {
+              recorder.recordLifecycle(rec.event, rec.seq)
+            }
+          } catch (err) {
+            if (boundBot) {
+              boundBot.handleRecorderError(err)
+            }
+          }
+        }
+        rawClient.on('login', onEarlyLogin)
+        rawClient.on('tier0:record', onRecord)
+        activeTier0 = stateHolder
+      },
     })
 
     try {
       const session = await supervisor.connect(options.signal)
+      const t0 = activeTier0!
       const bot = new LiteBotImpl({
         botId,
         epoch: session.epoch,
@@ -324,7 +400,13 @@ export class LiteBotImpl implements LiteBot {
         ledger,
         baseReservation,
         options,
+        recorder: t0.recorder,
+        arbiter: t0.arbiter,
+        controlPlane: t0.controlPlane,
+        chatService: t0.chatService,
+        earlySelfEntityId: t0.selfEntityId,
       })
+      boundBot = bot
 
       bot.chatHandle = await bot.mount(
         createChatModule({
@@ -345,6 +427,7 @@ export class LiteBotImpl implements LiteBot {
 
       return bot
     } catch (err) {
+      ;(activeTier0 as AttachedTier0 | null)?.cleanupTemp()
       await supervisor.disconnect('connectFailed')
       await baseReservation.release()
       throw err
@@ -353,6 +436,10 @@ export class LiteBotImpl implements LiteBot {
 
   get state(): BotLifecycle {
     return this.lifecycle
+  }
+
+  get quarantineReason(): QuarantineReason | null {
+    return this.handoff.quarantineReason
   }
 
   get protocolState(): ProtocolState {
@@ -439,14 +526,14 @@ export class LiteBotImpl implements LiteBot {
     this.handoffDriver = driver
   }
 
-  async hydrate<H = unknown>(options: unknown): Promise<H> {
+  async hydrate(options: HydrateOptions = {}): Promise<HydrationHandle> {
     if (!this.handoffDriver) {
       throw new ProtocolCapabilityError('Tier 2 HandoffDriver not attached', {
         botId: this.botId,
         epoch: this.epoch,
       })
     }
-    return (await this.handoffDriver.hydrate(options)) as H
+    return (await this.handoffDriver.hydrate(options)) as HydrationHandle
   }
 
   async dehydrate(options?: { timeoutMs?: number; reason?: unknown }): Promise<void> {
@@ -475,6 +562,16 @@ export class LiteBotImpl implements LiteBot {
       }
     })()
     return this.disconnectPromise
+  }
+
+  private handleRecorderError(err: unknown): void {
+    const opErr =
+      err instanceof OperationalError
+        ? err
+        : new OperationalError(String(err), { code: 'RECORDER_ERROR', botId: this.botId, cause: err })
+    this.errors.push(opErr)
+    this.emitDiag({ type: 'error', error: opErr, fatal: true })
+    void this.disconnect('recorderOverflow')
   }
 
   private async handlePhysicalEnd(reason: string): Promise<void> {

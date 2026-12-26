@@ -39,6 +39,7 @@ export interface SupervisorOptions {
   readonly handshakeIntent?: 2 | 3
   readonly cookieStore?: TransferCookieStore
   readonly routerConfig?: Omit<LiteNmpClientConfig, 'epoch'>
+  readonly onClientCreated?: (client: LiteNmpClientInstance, epoch: EpochId) => void
   readonly reconnect?: {
     readonly enabled: boolean
     readonly initialDelayMs: number
@@ -260,6 +261,7 @@ export class ConnectionSupervisor {
     }
 
     this.activeClient = client
+    this.options.onClientCreated?.(client, epoch)
 
     return new Promise<LiteNmpClientInstance>((resolve, reject) => {
       let settled = false
