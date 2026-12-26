@@ -232,6 +232,35 @@ export class SerializationError extends OperationalError {
   }
 }
 
+export class RateLimitError extends OperationalError {
+  constructor(
+    message = 'Outbound packet rate limit exceeded',
+    opts: Omit<OperationalErrorOptions, 'code'> & {
+      details?: { packetName: string; retryAfterMs: number; bucket: string }
+    } = {},
+  ) {
+    super(message, { ...opts, code: 'RATE_LIMITED', retryable: true })
+  }
+}
+
+export class ManifestCorruptionError extends OperationalError {
+  constructor(message = 'Corrupt or tampered archive/manifest', opts: Omit<OperationalErrorOptions, 'code'> = {}) {
+    super(message, { ...opts, code: 'MANIFEST_CORRUPTION', retryable: false })
+  }
+}
+
+export class ProxyPoolExhaustedError extends OperationalError {
+  constructor(message = 'All configured proxies in ProxyPool are exhausted or unhealthy', opts: Omit<OperationalErrorOptions, 'code'> = {}) {
+    super(message, { ...opts, code: 'PROXY_POOL_EXHAUSTED', retryable: true })
+  }
+}
+
+export class VaultError extends OperationalError {
+  constructor(message = 'Encrypted token vault error', opts: Omit<OperationalErrorOptions, 'code'> = {}) {
+    super(message, { ...opts, code: 'VAULT_ERROR', retryable: false })
+  }
+}
+
 const SECRET_PATTERNS: readonly [RegExp, string][] = [
   [/([a-z][a-z0-9+.-]*:\/\/[^:\s/@]+:)([^@\s/]+)(@)/gi, '$1[REDACTED]$3'],
   [/(Proxy-Authorization:\s*Basic\s+)([A-Za-z0-9+/=]+)/gi, '$1[REDACTED]'],

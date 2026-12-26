@@ -22,6 +22,7 @@ import type {
 import type { LiteNmpClientInstance, Tier0Record } from '../tier0/lite-nmp-client.js'
 import { Tier0ControlPlane, type ResourcePackPolicy } from '../tier0/control-plane.js'
 import { WriteArbiter } from '../tier0/write-arbiter.js'
+import { OutboundRateLimiter, type OutboundRateLimitConfig } from '../tier0/rate-limiter.js'
 import { Tier0ChatService, type ChatSigningContext } from '../tier0/chat-service.js'
 import { PassiveStateRecorder } from '../recorder/state-recorder.js'
 import type { EntityRecordMode } from '../recorder/entity-store.js'
@@ -94,6 +95,7 @@ export interface ConnectOptions {
   readonly heartbeatMissLimit?: number
   readonly maxInFlightBytes?: number
   readonly crashCloseWindowPolicy?: 'none' | 'close-once-if-owned'
+  readonly rateLimit?: OutboundRateLimitConfig | OutboundRateLimiter
 }
 
 export interface Tier2HandoffDriver {
@@ -314,9 +316,16 @@ export class LiteBotImpl implements LiteBot {
           memoryLedger: ledger,
           botId,
         })
+        const rateLimiter =
+          options.rateLimit instanceof OutboundRateLimiter
+            ? options.rateLimit
+            : options.rateLimit
+              ? new OutboundRateLimiter(options.rateLimit)
+              : undefined
         const arbiter = new WriteArbiter({
           epoch,
           sink: rawClient,
+          rateLimiter,
           onAccepted: (entry) => recorder.recordOutboundAccepted(entry),
         })
         const controlPlane = new Tier0ControlPlane({
@@ -554,6 +563,7 @@ export class LiteBotImpl implements LiteBot {
       await this.scopeManager.teardownAll('disconnected')
       this.controlPlane.dispose()
       this.chatService.dispose()
+      await this.recorder.dispose().catch(() => {})
       await this.supervisor.disconnect(typeof reason === 'string' ? reason : 'disconnect')
       await this.baseReservation.release()
       if (this.lifecycle !== 'DISCONNECTED') {

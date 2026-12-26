@@ -16,6 +16,7 @@ import type {
 } from '../core/types.js'
 import type { ModuleRef } from '../tasks.js'
 import type { HydrateOptions, HydrationHandle, RunTaskOptions } from '../tier2/handoff-manager.js'
+import { SharedChunkPool, type SharedChunkPoolOptions } from '../recorder/shared-chunk-store.js'
 import { createLiteBot, type ConnectOptions, type LiteBot } from './lite-bot.js'
 
 export type QueueDiscipline = 'fifo' | 'priority'
@@ -31,6 +32,7 @@ export interface BotPoolOptions {
   readonly defaultBackpressure?: BackpressurePolicy
   readonly defaultWorkerIdleTtlMs?: number
   readonly memoryBudget?: MemoryBudget
+  readonly sharedChunks?: SharedChunkPoolOptions | SharedChunkPool
 }
 
 export interface SubmitPoolTaskOptions<A = unknown> {
@@ -63,6 +65,7 @@ export interface PoolCloseReport {
 
 export interface BotPool {
   readonly ledger: MemoryLedger
+  readonly sharedChunkPool?: SharedChunkPool
   readonly activeWorkerCount: number
   readonly queuedTaskCount: number
   connect(options: ConnectOptions): Promise<LiteBot>
@@ -108,6 +111,7 @@ interface ActiveWorkerSlot {
  */
 export class BotPoolImpl implements BotPool {
   readonly ledger: MemoryLedger
+  readonly sharedChunkPool?: SharedChunkPool
   private readonly maxConcurrentWorkers: number
   private readonly maxConcurrentHydrations: number
   private readonly discipline: QueueDiscipline
@@ -138,6 +142,14 @@ export class BotPoolImpl implements BotPool {
     this.defaultBackpressure = options.defaultBackpressure ?? 'reject'
     this.defaultWorkerIdleTtlMs = options.defaultWorkerIdleTtlMs ?? 30000
     this.ledger = new MemoryLedger(options.memoryBudget)
+    if (options.sharedChunks instanceof SharedChunkPool) {
+      this.sharedChunkPool = options.sharedChunks
+    } else if (options.sharedChunks) {
+      this.sharedChunkPool = new SharedChunkPool({
+        ...options.sharedChunks,
+        ledger: options.sharedChunks.ledger ?? this.ledger,
+      })
+    }
   }
 
   get activeWorkerCount(): number {
@@ -156,9 +168,25 @@ export class BotPoolImpl implements BotPool {
     if (this.closed) {
       throw new DisconnectedError('BotPool is closed')
     }
-    const bot = await createLiteBot(options, this.ledger)
-    this.bots.set(bot.botId, bot)
-    return bot
+    const botId = options.botId ?? `bot-${randomUUID().slice(0, 8)}`
+    const sharedView = !options.chunkStore && this.sharedChunkPool
+      ? this.sharedChunkPool.createBotView(botId)
+      : undefined
+    try {
+      const bot = await createLiteBot(
+        {
+          ...options,
+          botId,
+          ...(sharedView ? { chunkStore: sharedView } : {}),
+        },
+        this.ledger,
+      )
+      this.bots.set(bot.botId, bot)
+      return bot
+    } catch (err) {
+      await sharedView?.dispose()
+      throw err
+    }
   }
 
   registerBot(bot: LiteBot): void {

@@ -1,5 +1,6 @@
 import type { EpochId, ProtocolState, Seq } from '../core/types.js'
 import { cloneExactView } from '../core/buffer-ownership.js'
+import type { OutboundRateLimiter } from './rate-limiter.js'
 
 export const RESERVED_PACKETS: ReadonlySet<string> = new Set([
   'keep_alive',
@@ -42,6 +43,8 @@ export interface ArbiterDisposition {
   readonly ordinal?: bigint
   readonly afterIn?: Seq
   readonly reasonCode?: string
+  readonly retryAfterMs?: number
+  readonly rateBucket?: string
 }
 
 export interface OutboundJournalEntry {
@@ -70,6 +73,7 @@ export interface WriteArbiterOptions {
   readonly epoch: EpochId
   readonly sink: PhysicalWriteSink
   readonly maxJournalEntries?: number
+  readonly rateLimiter?: OutboundRateLimiter
   readonly onAccepted?: (entry: OutboundJournalEntry) => void
 }
 
@@ -82,6 +86,7 @@ export class WriteArbiter {
   readonly epoch: EpochId
   private readonly sink: PhysicalWriteSink
   private readonly maxJournalEntries: number
+  private readonly rateLimiter?: OutboundRateLimiter
   private readonly onAccepted?: (entry: OutboundJournalEntry) => void
 
   private lease: LeaseOwner = { kind: 'tier0' }
@@ -94,6 +99,7 @@ export class WriteArbiter {
     this.epoch = options.epoch
     this.sink = options.sink
     this.maxJournalEntries = options.maxJournalEntries ?? 8192
+    this.rateLimiter = options.rateLimiter
     this.onAccepted = options.onAccepted
   }
 
@@ -194,6 +200,22 @@ export class WriteArbiter {
     } else {
       if (this.lease.kind !== 'tier0') {
         return reject('LEASE_REVOKED')
+      }
+    }
+
+    // Check optional outbound token-bucket rate limiter strictly AFTER reserved/state/lease fencing
+    if (this.rateLimiter) {
+      const rate = this.rateLimiter.tryConsume(req.name)
+      if (!rate.allowed) {
+        const disp: ArbiterDisposition = {
+          requestId: req.requestId,
+          status: 'rejected',
+          reasonCode: 'RATE_LIMITED',
+          retryAfterMs: rate.retryAfterMs,
+          rateBucket: rate.bucket,
+        }
+        this.recordDisposition(req.requestId, disp)
+        return disp
       }
     }
 

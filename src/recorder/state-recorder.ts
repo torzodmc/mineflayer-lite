@@ -236,6 +236,14 @@ export class PassiveStateRecorder {
     this.protocolLocal = { ...this.protocolLocal, ...patch }
   }
 
+  async dispose(): Promise<void> {
+    await this.pendingChunkMutations.catch(() => {})
+    const maybeDisposable = this.chunkStore as ChunkStore & { dispose?: () => Promise<void> }
+    if (typeof maybeDisposable.dispose === 'function') {
+      await maybeDisposable.dispose()
+    }
+  }
+
   recordStateTransition(from: ProtocolState | undefined, to: ProtocolState, seq: Seq): void {
     this.currentSeq = seq
     if (to === 'login' || to === 'configuration' || to === 'play') {

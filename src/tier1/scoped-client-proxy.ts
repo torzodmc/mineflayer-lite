@@ -3,6 +3,7 @@ import {
   DisconnectedError,
   LeaseRevokedError,
   ProtocolCapabilityError,
+  RateLimitError,
   ScopePausedError,
   ScopeStateError,
   ScopeUnmountedError,
@@ -542,6 +543,17 @@ export class ScopedClientProxyImpl implements ScopedClientProxy {
         throw new LeaseRevokedError('Application lease is held by another tier', {
           epoch: this.epoch,
           mountId: this.mountId,
+        })
+      }
+      if (disp.reasonCode === 'RATE_LIMITED') {
+        throw new RateLimitError(`Outbound packet '${name}' rate-limited (retry after ${disp.retryAfterMs ?? 0}ms)`, {
+          epoch: this.epoch,
+          mountId: this.mountId,
+          details: {
+            packetName: name,
+            retryAfterMs: disp.retryAfterMs ?? 0,
+            bucket: disp.rateBucket ?? 'global',
+          },
         })
       }
       throw new ProtocolCapabilityError(`Arbiter rejected '${name}': ${disp.reasonCode ?? 'unknown'}`, {
