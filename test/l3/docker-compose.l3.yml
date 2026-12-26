@@ -1,0 +1,35 @@
+# Opt-in local loopback L3 multi-server test stack (Vanilla/Paper + Velocity)
+# Strictly loopback-bound (127.0.0.1); NOT invoked by default offline L1/L2 CI suites.
+services:
+  paper-backend-1:
+    image: itzg/minecraft-server:java21
+    environment:
+      EULA: "TRUE"
+      TYPE: "PAPER"
+      VERSION: "1.21.4"
+      ONLINE_MODE: "FALSE"
+      MEMORY: "1G"
+    ports:
+      - "127.0.0.1:25571:25565"
+
+  paper-backend-2:
+    image: itzg/minecraft-server:java21
+    environment:
+      EULA: "TRUE"
+      TYPE: "PAPER"
+      VERSION: "1.21.4"
+      ONLINE_MODE: "FALSE"
+      MEMORY: "1G"
+    ports:
+      - "127.0.0.1:25572:25565"
+
+  velocity-proxy:
+    image: itzg/mc-proxy:java21
+    depends_on:
+      - paper-backend-1
+      - paper-backend-2
+    environment:
+      TYPE: "VELOCITY"
+      ONLINE_MODE: "FALSE"
+    ports:
+      - "127.0.0.1:25570:25577"

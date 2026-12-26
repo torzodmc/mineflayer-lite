@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Bot, BotOptions } from 'mineflayer'
 import { PluginBootstrapError } from '../core/errors.js'
-import { wrapWebInventoryPlugin } from './mineflayer-adapters.js'
+import { getEcosystemPluginAdapter, type PluginQuiesceAdapter } from './plugin-adapters/index.js'
 
 export interface PluginSpec {
   readonly package: string
@@ -50,10 +50,12 @@ export interface ResolvedPluginEntry {
   readonly key: string
   readonly fn: PluginFn
   readonly expectedProvider?: string
+  readonly adapter?: PluginQuiesceAdapter
 }
 
 export interface ResolvedPluginPlan {
   readonly entries: readonly ResolvedPluginEntry[]
+  quiesceAll(bot: Bot): Promise<void>
 }
 
 const EXACT_SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
@@ -280,11 +282,10 @@ export async function resolveAndOrderPlugins(
     const spec = ordered[i]!
     const mod = (await import(spec.fileUrl)) as Record<string, unknown>
     const rawFn = extractPluginFn(mod, spec)
+    const adapter = getEcosystemPluginAdapter(spec.package)
     let fn: PluginFn
-    if (spec.package === 'mineflayer-web-inventory') {
-      fn = wrapWebInventoryPlugin(rawFn as unknown as (bot: Bot, options?: Record<string, unknown>) => void, {
-        ...(spec.options ?? {}),
-      })
+    if (adapter) {
+      fn = adapter.wrap(rawFn, spec.options)
     } else if (spec.options) {
       const boundOptions = spec.options
       fn = (bot: Bot, botOpts: BotOptions) => rawFn(bot, { ...botOpts, ...boundOptions })
@@ -298,10 +299,26 @@ export async function resolveAndOrderPlugins(
       key: safeKey,
       fn,
       expectedProvider: EXPECTED_PROVIDERS[spec.package],
+      adapter,
     })
   }
 
-  return { entries }
+  return {
+    entries,
+    async quiesceAll(bot: Bot): Promise<void> {
+      // Quiesce in reverse load order so dependents stop before providers (e.g. pvp/collectblock before pathfinder)
+      for (let i = entries.length - 1; i >= 0; i--) {
+        const adapter = entries[i]!.adapter
+        if (adapter) {
+          try {
+            await Promise.resolve(adapter.quiesce(bot))
+          } catch {
+            // Isolate individual plugin teardown errors
+          }
+        }
+      }
+    },
+  }
 }
 
 /**

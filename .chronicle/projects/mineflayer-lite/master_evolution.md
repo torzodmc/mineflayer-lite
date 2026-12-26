@@ -219,10 +219,12 @@ Version 1 is a single research version, but its internal history is a sequence o
 | Fleet Proxy Pool, AES-256-GCM Token Vault, Auth Pacer & Auto `U9` Transfer | V9 | ACTIVE | `ProxyPoolManager` (`src/transport/proxy-pool.ts`, fail-closed sticky health-scored rotation), `EncryptedTokenVault` (AES-256-GCM) & `GlobalAuthPacer` (`src/transport/{token-vault,auth-pacer}.ts`), and `TransferCoordinator` (`src/transport/transfer-coordinator.ts`) wired into `LiteBot` for mid-Tier-2 automatic intent-3 transfers preserving `TransferCookieStore`. | Added in V9 (`V2-G05`, `U9`). |
 | Lock-Free `SharedArrayBuffer` SPSC Ring Bridge (`Option A**`) | V10 | ACTIVE | `SabRingProducer` & `SabRingConsumer` (`src/tier2/sab-ring.ts`) wired as opt-in `transportMode: 'sab-ring'` in `HandoffManager` & `worker-entry.ts` with `outSeq` fence ordering (`fenceSeq < env.seq`), oversize/full `MessagePort` fallback, and crash-safe `close()`. | Added in V10 (`V2-G06`), verified across `1.20.4`, `1.21.4`, `26.1` + crash tests. |
 | Pluggable `NativeAccelerator` & Optional Rust `napi-rs` Crate | V10 | ACTIVE | `src/native/accelerator.ts` (pure-JS fallback + `MFLITE_DISABLE_NATIVE=1` + RFC 3720 self-check) wired into `HashedSlot` CRC32C & `SharedChunkPool` SHA-256; optional Rust workspace in `native/` + differential L3 parity test. | Added in V10 (`V2-G07`), keeping zero mandatory native compile deps for core install. |
+| L3 Multi-Server Orchestrator, Complex `HashedSlot` Codecs, Plugin Pack & Protocol Drift Guard | V11 | ACTIVE | Offline `scripts/l3-provision.mjs` + `docker-compose.l3.yml` + `kat-capture.ts`; provenance-tagged complex `HashedSlot` codecs (`src/tier1/hashed-slot-codecs.ts`, fail-closed by default); 7-plugin teardown adapters (`src/tier2/plugin-adapters/*`); `scripts/protocol-drift-guard.mjs` (`npm run check:drift`) + `docs/upstream-nmp-patch.diff`. | Added in V11 (`V2-G08`, `V2-G09`). |
 
 ---
 
 ## 5. Comprehensive Version Progression Log
+
 
 
 
@@ -322,10 +324,17 @@ Version 1 is a single research version, but its internal history is a sequence o
 **Created:** 2026-12-27 | **Completed:** 2026-12-27  
 **Deliverables:** `src/tier2/sab-ring.ts` (`SabRingProducer`/`SabRingConsumer` with `outSeq` fence ordering), opt-in `transportMode: 'sab-ring'` in `HandoffManager` & `worker-entry.ts`, `src/native/accelerator.ts` + optional Rust `napi-rs` crate (`native/`), `test/l3/native-rust-parity.test.ts`, `scripts/benchmark-sab-bridge.mjs`, `benchmarks/v10-sab-bridge-report.md`.  
 **Verification:** `npm run build && npm run typecheck && npm test` **100/100 PASS**, `npm run test:l3` **3/3 PASS** (`NOT_PROVISIONED` explicit), and SAB bridge benchmark generated (`p50 1020.8 ms`, negative heap/external delta vs `message-port`).
+
+### Version 11 (`v1.5.0`) — L3 Orchestrator, Complex `HashedSlot` Codecs, Ecosystem Plugin Pack & Protocol Drift Guard (`completed`)
+
+**Created:** 2026-12-27 | **Completed:** 2026-12-27  
+**Deliverables:** `scripts/l3-provision.mjs`, `test/l3/{docker-compose.l3.yml,kat-capture.ts,server-runner.ts}`, `src/tier1/hashed-slot-codecs.ts`, `src/tier2/plugin-adapters/*`, `scripts/protocol-drift-guard.mjs` (`npm run check:drift`), `docs/upstream-nmp-patch.diff`.  
+**Verification:** `npm run check:drift` **PASS** across 12 MC versions; `npm test` **103/103 PASS**; `npm run test:l3` **3/3 PASS** (`NOT_PROVISIONED` explicit).
 - **Version 7** (2026-12-26): Completed. (Active development advanced to Version 8).
 - **Version 8** (2026-12-26): Completed. (Active development advanced to Version 9).
 - **Version 9** (2026-12-26): Completed. (Active development advanced to Version 10).
 - **Version 10** (2026-12-26): Completed. (Active development advanced to Version 11).
+- **Version 11** (2026-12-26): Completed. (Active development advanced to Version 12).
 
 ---
 

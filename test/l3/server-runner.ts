@@ -6,11 +6,12 @@ import path from 'node:path'
 export type L3Status = 'PASS' | 'FAIL' | 'NOT_PROVISIONED'
 
 export interface L3ArtifactEntry {
-  readonly flavor: 'vanilla' | 'paper' | 'minestom'
+  readonly flavor: 'vanilla' | 'paper' | 'minestom' | 'velocity'
   readonly version: string
   readonly jarPath: string
   readonly sha256: string
   readonly javaArgs?: readonly string[]
+  readonly backendPorts?: readonly number[]
 }
 
 export interface L3Manifest {
@@ -75,13 +76,14 @@ export async function startPreProvisionedL3Server(
   opts: { javaBinary?: string; workDir: string; port: number; readyTimeoutMs?: number },
 ): Promise<RunningL3Server> {
   const javaBin = opts.javaBinary ?? 'java'
+  const isVelocity = entry.flavor === 'velocity'
   const args = [
     '-Xmx1024M',
     '-Xms256M',
     ...(entry.javaArgs ?? []),
     '-jar',
     path.resolve(entry.jarPath),
-    'nogui',
+    ...(isVelocity ? [] : ['nogui']),
   ]
   const child = spawn(javaBin, args, {
     cwd: opts.workDir,

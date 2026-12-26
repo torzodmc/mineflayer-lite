@@ -189,6 +189,9 @@ async function handleDispose(reason?: string): Promise<void> {
     try {
       bot.physicsEnabled = false
       bot.clearControlStates?.()
+      if (pluginPlan) {
+        await pluginPlan.quiesceAll(bot)
+      }
       const pf = (bot as unknown as { pathfinder?: { stop?: () => void } }).pathfinder
       pf?.stop?.()
       const webInv = (bot as unknown as { webInventory?: { stop?: () => Promise<void> | void } }).webInventory

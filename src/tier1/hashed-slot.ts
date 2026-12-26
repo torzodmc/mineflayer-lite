@@ -2,6 +2,7 @@ import { MissingHashAdapterError } from '../core/errors.js'
 import { getProtocolCapabilities } from '../core/version-matrix.js'
 import { getNativeAccelerator } from '../native/accelerator.js'
 import type { ComponentView } from './component-parser.js'
+import { buildComplexHashOpsCodecRegistry } from './hashed-slot-codecs.js'
 
 export interface LiteItemStack {
   readonly itemId: number
@@ -218,6 +219,12 @@ export interface Crc32cHashedSlotAdapterOptions {
    * with MissingHashAdapterError so we never fabricate an unverified hash!
    */
   readonly enablePrimitiveCodecs?: boolean
+  /**
+   * Opt-in switch enabling spec-derived Mojang DFU HashOps codecs for complex components
+   * (lore, custom_data, enchantments, stored_enchantments, dyed_color, potion_contents,
+   * attribute_modifiers). Defaults to `false` so un-KAT'd complex components stay fail-closed!
+   */
+  readonly allowSpecDerivedComplexCodecs?: boolean
 }
 
 const DEFAULT_PRIMITIVE_CODECS: Readonly<Record<string, ComponentHashCodec>> = {
@@ -381,7 +388,10 @@ export class Crc32cHashedSlotAdapter implements SlotHashAdapter {
     this.usesHashedSlots = caps.usesHashedSlots
     this.usesComponents = caps.itemUsesDataComponents
     const base = opts.enablePrimitiveCodecs === false ? {} : DEFAULT_PRIMITIVE_CODECS
-    this.codecs = { ...base, ...(opts.componentCodecs ?? {}) }
+    const complex = opts.allowSpecDerivedComplexCodecs
+      ? buildComplexHashOpsCodecRegistry(version, 'hashops-spec').codecs
+      : {}
+    this.codecs = { ...base, ...complex, ...(opts.componentCodecs ?? {}) }
   }
 
   toWireClickSlot(slot: LiteItemStack | null): unknown {

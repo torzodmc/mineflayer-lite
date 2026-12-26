@@ -1,12 +1,12 @@
 {
   "created_at": "2026-11-09T18:01:15.936437Z",
-  "last_updated": "2026-12-26T21:29:48.741058Z",
+  "last_updated": "2026-12-26T21:36:30.293144Z",
   "active_project": "mineflayer-lite",
   "projects": {
     "mineflayer-lite": {
       "created_at": "2026-12-26T15:58:15.508963Z",
       "workspace_root": "E:\\mineflayer\\mineflayer-lite",
-      "active_version": 11,
+      "active_version": 12,
       "versions": [
         {
           "version": 1,
@@ -92,8 +92,16 @@
           "version": 11,
           "title": "Milestone 11",
           "file": "versions/v11.md",
+          "status": "completed",
+          "created_at": "2026-12-26T21:29:48.726948Z",
+          "completed_at": "2026-12-26T21:36:30.291135Z"
+        },
+        {
+          "version": 12,
+          "title": "Milestone 12",
+          "file": "versions/v12.md",
           "status": "in_progress",
-          "created_at": "2026-12-26T21:29:48.726948Z"
+          "created_at": "2026-12-26T21:36:30.292180Z"
         }
       ],
       "discoveries": []
