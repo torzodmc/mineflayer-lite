@@ -104,6 +104,7 @@ export function assertCloneablePayload(value: unknown, label = 'workerData'): vo
       if (
         obj instanceof Uint8Array ||
         obj instanceof ArrayBuffer ||
+        obj instanceof SharedArrayBuffer ||
         obj instanceof Date ||
         obj instanceof RegExp ||
         obj instanceof URL

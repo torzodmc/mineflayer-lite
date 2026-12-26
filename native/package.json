@@ -1,0 +1,21 @@
+{
+  "name": "@mineflayer-lite/native",
+  "version": "0.1.0",
+  "description": "Optional Rust napi-rs accelerator for mineflayer-lite (bit-exact parity with pure-JS fallback)",
+  "license": "MIT",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "napi": {
+    "name": "mineflayer-lite-native",
+    "triples": {
+      "defaults": true
+    }
+  },
+  "scripts": {
+    "build": "napi build --platform --release",
+    "build:debug": "napi build --platform"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^2.18.0"
+  }
+}

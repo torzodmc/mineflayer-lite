@@ -52,7 +52,7 @@ export const pathfinderInspectTask: TaskDefinition<PathfinderInspectArgs, Pathfi
       const res = bot.pathfinder.getPathTo(
         movements,
         new GoalBlock(args.goalPos.x, args.goalPos.y, args.goalPos.z),
-        2000,
+        8000,
       )
       pathStatus = res.status
       pathLength = res.path.length

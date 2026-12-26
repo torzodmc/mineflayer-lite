@@ -1,12 +1,15 @@
 import { ProtocolCapabilityError, SerializationError } from '../core/errors.js'
 import type { EpochId, ProtocolState, Seq, WireError } from '../core/types.js'
 import type { PluginSpec } from './plugin-loader.js'
+import type { SabRingDescriptor } from './sab-ring.js'
+export type { SabRingDescriptor }
 
 export type ParentToWorkerKind =
   | 'HELLO'
   | 'SNAPSHOT_BEGIN'
   | 'PACKET'
   | 'PACKET_END'
+  | 'SAB_NOTIFY'
   | 'STATE'
   | 'LIFECYCLE'
   | 'SNAPSHOT_END'

@@ -1,0 +1,19 @@
+[package]
+name = "mineflayer-lite-native"
+version = "0.1.0"
+edition = "2021"
+description = "Optional Rust napi-rs native acceleration for mineflayer-lite (CRC32C, SHA-256, zlib, VarInt)"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "2", default-features = false, features = ["napi8"] }
+napi-derive = "2"
+crc32c = "0.6"
+flate2 = "1"
+sha2 = "0.10"
+
+[build-dependencies]
+napi-build = "2"

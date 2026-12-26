@@ -1,5 +1,6 @@
 import { MissingHashAdapterError } from '../core/errors.js'
 import { getProtocolCapabilities } from '../core/version-matrix.js'
+import { getNativeAccelerator } from '../native/accelerator.js'
 import type { ComponentView } from './component-parser.js'
 
 export interface LiteItemStack {
@@ -17,29 +18,12 @@ export interface SlotHashAdapter {
   toWireClickSlot(slot: LiteItemStack | null): unknown
 }
 
-// --- Castagnoli CRC32C (polynomial 0x82F63B78, RFC 3720 / Mojang HashOps CRC32C) ---
-const CRC32C_TABLE = (() => {
-  const table = new Uint32Array(256)
-  for (let i = 0; i < 256; i++) {
-    let crc = i
-    for (let j = 0; j < 8; j++) {
-      crc = (crc & 1) !== 0 ? (crc >>> 1) ^ 0x82f63b78 : crc >>> 1
-    }
-    table[i] = crc >>> 0
-  }
-  return table
-})()
-
 /**
- * Computes Castagnoli CRC32C as an unsigned 32-bit integer.
+ * Computes Castagnoli CRC32C as an unsigned 32-bit integer (delegating to optional native accelerator or pure-JS fallback).
  * Standard check vector: crc32cUnsigned(Buffer.from('123456789')) === 0xE3069283.
  */
 export function crc32cUnsigned(bytes: Uint8Array): number {
-  let crc = 0xffffffff
-  for (let i = 0; i < bytes.byteLength; i++) {
-    crc = CRC32C_TABLE[(crc ^ bytes[i]!) & 0xff]! ^ (crc >>> 8)
-  }
-  return (crc ^ 0xffffffff) >>> 0
+  return getNativeAccelerator().crc32cUnsigned(bytes)
 }
 
 /**

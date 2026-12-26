@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto'
 import { cloneExactView } from '../core/buffer-ownership.js'
 import type { MemoryLedger } from '../core/memory-accounting.js'
 import type { DimensionKey, MemoryReservation, Seq } from '../core/types.js'
+import { getNativeAccelerator } from '../native/accelerator.js'
 import type { ChunkColumnState, ChunkStore, ChunkStoreOptions, PacketRef } from './types.js'
 
 export interface SharedChunkPoolOptions {
@@ -60,10 +60,10 @@ function packetByteSize(p: PacketRef): number {
 }
 
 function computeBaseSha256(idBytes: Uint8Array, payload: Uint8Array): string {
-  const hash = createHash('sha256')
-  hash.update(idBytes)
-  hash.update(payload)
-  return hash.digest('hex')
+  const combined = new Uint8Array(idBytes.byteLength + payload.byteLength)
+  combined.set(idBytes, 0)
+  combined.set(payload, idBytes.byteLength)
+  return getNativeAccelerator().sha256Hex(combined)
 }
 
 function parseSeqBigInt(seq: Seq): bigint {

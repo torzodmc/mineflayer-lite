@@ -31,11 +31,13 @@ import {
   type ResolvedPluginPlan,
 } from './plugin-loader.js'
 import { WorkerTaskRunner } from './task-runner.js'
+import { SabRingConsumer, type SabRingDescriptor } from './sab-ring.js'
 
 interface WorkerBootstrapData {
   readonly epoch: EpochId
   readonly generation: bigint
   readonly bridgePort?: MessagePort
+  readonly sabRing?: SabRingDescriptor
   readonly heartbeatIntervalMs?: number
 }
 
@@ -63,6 +65,22 @@ let spawnCount = 0
 let lastAppliedSeq: Seq = '0'
 let heartbeatTimer: NodeJS.Timeout | null = null
 let disposing = false
+const sabConsumer: SabRingConsumer | null = data.sabRing ? new SabRingConsumer(data.sabRing) : null
+
+function drainSabRing(maxFenceSeqExclusive?: number): void {
+  if (!sabConsumer || !client) return
+  sabConsumer.drainAvailable((frame) => {
+    if (frame.kind === 'PACKET') {
+      lastAppliedSeq = frame.seq
+      const res = client!.deliverPacketBody(frame.seq, frame.state, frame.payload)
+      client!.finishPacket(frame.seq)
+      if (frame.isSnapshot) {
+        snapshotDigest.update(`PKT:${res.name}:${frame.seq};`)
+      }
+      send('CREDITS', { packets: 1, bytes: frame.payload.byteLength })
+    }
+  }, Number.MAX_SAFE_INTEGER, maxFenceSeqExclusive)
+}
 
 function send<K extends WorkerToParentKind, P>(type: K, payload: P): void {
   if (!port) return
@@ -197,6 +215,10 @@ port.on('message', (raw: unknown) => {
   queue = queue
     .then(async () => {
       const env: BridgeEnvelope = assertValidEnvelope(raw, { epoch, generation })
+      // Drain ONLY SAB ring frames written prior to this MessagePort envelope's seq (fence) so SAB never overtakes MessagePort!
+      if (env.type !== 'HELLO' && env.type !== 'SNAPSHOT_BEGIN') {
+        drainSabRing(Number(env.seq))
+      }
       switch (env.type) {
         case 'HELLO':
           await handleHello(env.payload as HelloPayload)
@@ -314,6 +336,7 @@ port.on('message', (raw: unknown) => {
         case 'CHAT_RPC_RESULT':
         case 'CREDITS':
         case 'MAIN_PROGRESS':
+        case 'SAB_NOTIFY':
           break
       }
     })

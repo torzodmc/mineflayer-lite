@@ -38,6 +38,7 @@ import {
   spawnIsolatedWorker,
   type WorkerLaunchSpec,
 } from './launch-spec.js'
+import { SabRingProducer } from './sab-ring.js'
 
 export type HandoffState =
   | 'IDLE_TIER0'
@@ -89,6 +90,8 @@ export interface HydrateOptions {
   readonly launchSpec?: WorkerLaunchSpec
   readonly bootstrapTimeoutMs?: number
   readonly readyTimeoutMs?: number
+  readonly transportMode?: 'message-port' | 'sab-ring'
+  readonly sabRingBytes?: number
 }
 
 export interface RunTaskOptions {
@@ -152,6 +155,8 @@ export class HandoffManager {
 
   private worker: Worker | null = null
   private port: MessagePort | null = null
+  private sabProducer: SabRingProducer | null = null
+  private sabDirty = false
   private reservation: MemoryReservation | null = null
   private frozenBoundary: FrozenSnapshotBoundary | null = null
   private mainHandlers: Readonly<Record<string, (...args: unknown[]) => unknown | Promise<unknown>>> = {}
@@ -298,12 +303,22 @@ export class HandoffManager {
       const { port1, port2 } = new MessageChannel()
       this.port = port1
 
+      const useSab = options.transportMode === 'sab-ring'
+      let sabDescriptor
+      if (useSab) {
+        const allocated = SabRingProducer.allocate(options.sabRingBytes ?? 2 * 1024 * 1024)
+        this.sabProducer = allocated.producer
+        this.sabDirty = false
+        sabDescriptor = allocated.descriptor
+      }
+
       const worker = spawnIsolatedWorker(
         launchSpec,
         {
           epoch: this.opts.epoch,
           generation: gen,
           bridgePort: port2,
+          ...(sabDescriptor ? { sabRing: sabDescriptor } : {}),
           heartbeatIntervalMs: this.heartbeatIntervalMs,
         },
         [port2],
@@ -951,19 +966,52 @@ export class HandoffManager {
     }
   }
 
+  private postPacketToWorker(
+    gen: bigint,
+    seq: Seq,
+    packetState: ProtocolState,
+    name: string,
+    rawBody: Uint8Array,
+    isSnapshot: boolean,
+  ): void {
+    if (this.sabProducer) {
+      const wr = this.sabProducer.tryWriteFrame({
+        kind: 'PACKET',
+        state: packetState,
+        seq,
+        isSnapshot,
+        payload: rawBody,
+        nameIdOrLen: Number(this.outSeq),
+      })
+      if (wr === 'written') {
+        this.sabDirty = true
+        return
+      }
+      // 'oversize' or 'full' -> seamlessly fall back to MessagePort (worker drains SAB first to preserve strict FIFO!)
+    }
+    this.postToWorker(gen, 'PACKET', {
+      inSeq: seq,
+      packetState,
+      name,
+      rawBody,
+      isSnapshot,
+    })
+    this.postToWorker(gen, 'PACKET_END', { inSeq: seq })
+  }
+
   private sendReplayEntry(gen: bigint, entry: OrderedReplayEntry, isSnapshot: boolean): void {
     if (entry.kind === 'STATE' && entry.toState) {
       this.postToWorker(gen, 'STATE', { from: entry.fromState, to: entry.toState })
     } else if (entry.kind === 'PACKET' && entry.rawBody && entry.packetState) {
       this.lastSentInSeq = entry.seq
-      this.postToWorker(gen, 'PACKET', {
-        inSeq: entry.seq,
-        packetState: entry.packetState,
-        name: entry.name ?? '',
-        rawBody: cloneExactView(entry.rawBody),
+      this.postPacketToWorker(
+        gen,
+        entry.seq,
+        entry.packetState,
+        entry.name ?? '',
+        cloneExactView(entry.rawBody),
         isSnapshot,
-      })
-      this.postToWorker(gen, 'PACKET_END', { inSeq: entry.seq })
+      )
     } else if (entry.kind === 'LIFECYCLE' && entry.lifecycle) {
       this.postToWorker(gen, 'LIFECYCLE', { event: entry.lifecycle })
     }
@@ -983,14 +1031,7 @@ export class HandoffManager {
             : 'play'
       const body = concatIdAndPayload(rec.packet.idBytes, rec.packet.payload)
       this.lastSentInSeq = rec.seq
-      this.postToWorker(gen, 'PACKET', {
-        inSeq: rec.seq,
-        packetState: pktState,
-        name: rec.packet.name,
-        rawBody: body,
-        isSnapshot: false,
-      })
-      this.postToWorker(gen, 'PACKET_END', { inSeq: rec.seq })
+      this.postPacketToWorker(gen, rec.seq, pktState, rec.packet.name, body, false)
     }
   }
 
@@ -1060,19 +1101,16 @@ export class HandoffManager {
       if (next.kind === 'PACKET' && next.rawBody && next.packetState) {
         this.inboundPacketCredits--
         this.lastSentInSeq = next.seq
-        this.postToWorker(gen, 'PACKET', {
-          inSeq: next.seq,
-          packetState: next.packetState,
-          name: next.name ?? '',
-          rawBody: next.rawBody,
-          isSnapshot: false,
-        })
-        this.postToWorker(gen, 'PACKET_END', { inSeq: next.seq })
+        this.postPacketToWorker(gen, next.seq, next.packetState, next.name ?? '', next.rawBody, false)
       } else if (next.kind === 'STATE' && next.toState) {
         this.postToWorker(gen, 'STATE', { from: next.fromState, to: next.toState })
       } else if (next.kind === 'LIFECYCLE' && next.lifecycle) {
         this.postToWorker(gen, 'LIFECYCLE', { event: next.lifecycle })
       }
+    }
+    if (this.sabDirty) {
+      this.sabDirty = false
+      this.postToWorker(gen, 'SAB_NOTIFY', {})
     }
   }
 
@@ -1107,6 +1145,7 @@ export class HandoffManager {
 
   private postToWorker<K extends ParentToWorkerKind, P>(gen: bigint, type: K, payload: P): void {
     if (!this.port) return
+    this.sabDirty = false
     const env = createEnvelope(
       this.opts.epoch,
       gen,
@@ -1153,6 +1192,13 @@ export class HandoffManager {
     if (this.frozenBoundary) {
       this.frozenBoundary.releaseFifo()
       this.frozenBoundary = null
+    }
+
+    const sab = this.sabProducer
+    this.sabProducer = null
+    this.sabDirty = false
+    if (sab) {
+      sab.close()
     }
 
     const p = this.port
