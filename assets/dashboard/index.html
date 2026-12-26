@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>mineflayer-lite — Fleet Minimap &amp; .mflite Visual Replay</title>
+  <link rel="stylesheet" href="/dashboard/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">mineflayer-lite <span class="badge">v2.0.0</span></div>
+    <div class="controls">
+      <input id="tokenInput" type="password" placeholder="Bearer token (optional on loopback)" />
+      <button id="connectBtn">Connect Live</button>
+      <select id="flightSelect"><option value="">Load .mflite replay...</option></select>
+      <button id="playReplayBtn">Play</button>
+      <select id="speedSelect">
+        <option value="1">1x</option>
+        <option value="10">10x</option>
+        <option value="50">50x</option>
+        <option value="100">100x</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="map-panel">
+      <canvas id="minimapCanvas" width="840" height="560"></canvas>
+      <div class="scrubber-bar">
+        <input id="replayScrubber" type="range" min="0" max="0" value="0" />
+        <span id="scrubberLabel">Live Mode</span>
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <h2>Fleet Bots (<span id="botCount">0</span>)</h2>
+      <ul id="botList" class="bot-list"></ul>
+      <h2>Event Stream</h2>
+      <pre id="eventLog" class="event-log"></pre>
+    </aside>
+  </main>
+
+  <script type="module" src="/dashboard/app.js"></script>
+</body>
+</html>

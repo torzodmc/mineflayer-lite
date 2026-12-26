@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { access, cp, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { access, cp, mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -26,9 +26,40 @@ test('Pkg P01 & P02: Built artifacts (.js, .d.ts, .js.map) exist and WorkerLaunc
     'dist/tasks.js',
     'dist/tasks.d.ts',
     'dist/tier2/worker-entry.js',
+    'dist/cli/index.js',
     'assets/manifest.json',
+    'assets/dashboard/index.html',
   ]) {
     await access(path.join(REPO_ROOT, rel))
+  }
+
+  // Enforce zero runtime `mineflayer` or `prismarine-chat` imports in ALL parent-side dist/**/*.js files!
+  const WORKER_ONLY_FILES = new Set([
+    'tier2/worker-entry.js',
+    'tier2/plugin-loader.js',
+    'tier2/mineflayer-adapters.js',
+    'tier2/task-runner.js',
+    'tier2/plugin-adapters/index.js',
+    'tier2/plugin-adapters/lifecycle-wrappers.js',
+  ])
+  const walkDist = async (dir: string, relBase = ''): Promise<string[]> => {
+    const out: string[] = []
+    for (const ent of await readdir(dir, { withFileTypes: true })) {
+      const rel = relBase ? `${relBase}/${ent.name}` : ent.name
+      if (ent.isDirectory()) out.push(...(await walkDist(path.join(dir, ent.name), rel)))
+      else if (ent.name.endsWith('.js')) out.push(rel)
+    }
+    return out
+  }
+  const distJsFiles = await walkDist(path.join(REPO_ROOT, 'dist'))
+  for (const rel of distJsFiles) {
+    if (WORKER_ONLY_FILES.has(rel) || rel.startsWith('assets/')) continue
+    const src = await readFile(path.join(REPO_ROOT, 'dist', rel), 'utf8')
+    assert.equal(
+      /from\s+['"](?:mineflayer|prismarine-chat)['"]|import\(['"](?:mineflayer|prismarine-chat)['"]\)/.test(src),
+      false,
+      `Parent dist file '${rel}' MUST NOT runtime-import mineflayer or prismarine-chat!`,
+    )
   }
 
   const compiled = createWorkerLaunchSpec('compiled')

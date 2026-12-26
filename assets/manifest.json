@@ -1,6 +1,14 @@
 {
   "schemaVersion": 1,
   "package": "mineflayer-lite",
-  "files": [],
-  "sha256": {}
+  "files": [
+    "dashboard/index.html",
+    "dashboard/styles.css",
+    "dashboard/app.js"
+  ],
+  "sha256": {
+    "dashboard/index.html": "cf612124964695d513c14fa04af0f0dd89aa995ef284b4c54ab6df41befe6249",
+    "dashboard/styles.css": "02a24cef9069445437b1f8406cb7dec89853f8d3877fe095910aa470bec37d68",
+    "dashboard/app.js": "f50a5e31f9398ab000ec14da180595cae6696733161c9315c31f43a40220e4c8"
+  }
 }

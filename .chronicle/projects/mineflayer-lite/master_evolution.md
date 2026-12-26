@@ -223,10 +223,12 @@ Version 1 is a single research version, but its internal history is a sequence o
 | Prometheus/OTel `MetricsRegistry` | V12 | ACTIVE | Zero-dep `MetricsRegistry` (`src/observability/metrics.ts`) with Prometheus 0.0.4 exposition, escaped labels, cumulative histograms, process memory metrics, and OTel `MetricsSink` hook wired into `LiteBot`, `BotPool`, and `ClusterPool`. | Added in V12 (`V2-G10`). |
 | Multi-Process `ClusterPool` Sharding & Rolling OS-RSS Recycle | V12 | ACTIVE | `src/cluster/{shard-protocol,shard-host,cluster-pool}.ts` spawning isolated Node shard child processes with IPC routing, rolling OS-RSS shard exit/migration (`recycleShard`), `SIGKILL` crash isolation, and zero-zombie process-tree cleanup. | Added in V12 (`V2-G11`), providing honest OS-level RSS reclamation across process boundaries. |
 | `node:sqlite` `SpatialWorldDb` & `SwarmBrain` Spatial Task DAG | V12 | ACTIVE | `src/swarm/{world-db,spatial-partitioner,swarm-brain}.ts` using native Node `node:sqlite` (`WAL`, `busy_timeout`, `BEGIN IMMEDIATE` TTL locks) + work-stealing DAG coordinator with strict `dependsOn` enforcement and failure recovery. | Added in V12 (`V2-G12`), zero native npm compile deps. |
+| Authenticated REST/WS/gRPC Daemon, Python SDK, `mflite` CLI/TUI & Live 2D Minimap/Replay UI | V13 | ACTIVE | `proto/mineflayer_lite.proto`, `src/daemon/{auth,ws-hub,grpc-bridge,server}.ts` (fail-closed non-loopback 32+ char Bearer guard, RFC 6455 WS hub), `sdk/python/mineflayer_lite_client/*`, `src/cli/{top-view,index}.ts` (`bin: mflite`), and SHA-256 verified zero-bundler `assets/dashboard/*` (2D minimap + 100x `.mflite` replay scrubber). | Added in V13 (`v2.0.0`, `V2-G13`, `V2-G14`), verified with 111/111 L1/L2, 4/4 Pkg P01–P07, `check:drift`, and 0 parent `mineflayer` runtime imports. |
 
 ---
 
 ## 5. Comprehensive Version Progression Log
+
 
 
 
@@ -340,12 +342,19 @@ Version 1 is a single research version, but its internal history is a sequence o
 **Created:** 2026-12-27 | **Completed:** 2026-12-27  
 **Deliverables:** `src/observability/metrics.ts`, `src/cluster/{shard-protocol,shard-host,cluster-pool}.ts`, `src/swarm/{world-db,spatial-partitioner,swarm-brain}.ts`.  
 **Verification:** `npm run build && npm run typecheck && npm test` **107/107 PASS, 0 FAIL, 0 SKIPPED** (103 V11 + 4 V12 L1/L2 tests covering `V2-G10`, `V2-G11`, `V2-G12`).
+
+### Version 13 (`v2.0.0`) — Authenticated Daemon, Python SDK, `mflite` CLI/TUI, 2D Minimap & Visual Replay UI (`completed`)
+
+**Created:** 2026-12-27 | **Completed:** 2026-12-27  
+**Deliverables:** `proto/mineflayer_lite.proto`, `src/daemon/{auth,ws-hub,grpc-bridge,server}.ts`, `sdk/python/mineflayer_lite_client/*`, `src/cli/{top-view,index}.ts`, `assets/dashboard/{index.html,styles.css,app.js}`, `v2.0.0` packaging (`Pkg P01`–`P07`), CI drift guard, and honest `G9` docs.  
+**Verification:** `npm run check:package` + `npm run check:drift` + `npm run test:l3` exit `0` (**111/111** L1/L2 PASS, **4/4** Pkg P01–P07 PASS incl. automated zero-parent-`mineflayer`-import scan & `242`-file reproducible tarball SHA-256 `94084894b78f3a670593a906723f24584468e2c5adeb6228271b0461608a9d47`, **12/12** MC versions drift-clean, **3/3** L3 explicit `NOT_PROVISIONED`, `0` secrets across `247` files).
 - **Version 7** (2026-12-26): Completed. (Active development advanced to Version 8).
 - **Version 8** (2026-12-26): Completed. (Active development advanced to Version 9).
 - **Version 9** (2026-12-26): Completed. (Active development advanced to Version 10).
 - **Version 10** (2026-12-26): Completed. (Active development advanced to Version 11).
 - **Version 11** (2026-12-26): Completed. (Active development advanced to Version 12).
 - **Version 12** (2026-12-26): Completed. (Active development advanced to Version 13).
+- **Version 13** (2026-12-26): Completed. (Active development advanced to Version 14).
 
 ---
 

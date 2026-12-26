@@ -1,8 +1,11 @@
 {
   "name": "mineflayer-lite",
-  "version": "1.0.0",
-  "description": "3-tier lazy-hydration Minecraft Java Edition bot framework built on node-minecraft-protocol and worker_threads",
+  "version": "2.0.0",
+  "description": "3-tier lazy-hydration Minecraft Java Edition bot platform built on node-minecraft-protocol and worker_threads",
   "type": "module",
+  "bin": {
+    "mflite": "./dist/cli/index.js"
+  },
   "engines": {
     "node": ">=22"
   },
@@ -17,6 +20,19 @@
       "types": "./dist/tasks.d.ts",
       "default": "./dist/tasks.js"
     },
+    "./daemon": {
+      "types": "./dist/daemon/server.d.ts",
+      "default": "./dist/daemon/server.js"
+    },
+    "./cluster": {
+      "types": "./dist/cluster/cluster-pool.d.ts",
+      "default": "./dist/cluster/cluster-pool.js"
+    },
+    "./swarm": {
+      "types": "./dist/swarm/swarm-brain.d.ts",
+      "default": "./dist/swarm/swarm-brain.js"
+    },
+    "./cli": "./dist/cli/index.js",
     "./worker-entry": "./dist/tier2/worker-entry.js",
     "./package.json": "./package.json"
   },

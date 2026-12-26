@@ -23,7 +23,11 @@ const REQUIRED_FILES = [
   'dist/tasks.js',
   'dist/tasks.d.ts',
   'dist/tier2/worker-entry.js',
+  'dist/cli/index.js',
   'assets/manifest.json',
+  'assets/dashboard/index.html',
+  'assets/dashboard/app.js',
+  'assets/dashboard/styles.css',
 ]
 
 const FORBIDDEN_PREFIXES = [
@@ -33,6 +37,9 @@ const FORBIDDEN_PREFIXES = [
   '.chronicle/',
   'benchmarks/',
   'scripts/',
+  'native/',
+  'sdk/',
+  'proto/',
   '.auth-cache/',
   'node_modules/',
 ]

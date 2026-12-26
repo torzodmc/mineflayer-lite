@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package mineflayer.lite.v1;
+
+service MineflayerLiteService {
+  rpc Health (Empty) returns (HealthResponse);
+  rpc ListBots (Empty) returns (ListBotsResponse);
+  rpc ConnectBot (ConnectBotRequest) returns (BotSummary);
+  rpc DisconnectBot (BotIdRequest) returns (AckResponse);
+  rpc SendChat (SendChatRequest) returns (AckResponse);
+  rpc GetUiSnapshot (BotIdRequest) returns (JsonPayload);
+  rpc GetRadar (BotIdRequest) returns (JsonPayload);
+  rpc SubmitTask (SubmitTaskRequest) returns (JsonPayload);
+  rpc GetMetrics (Empty) returns (MetricsResponse);
+  rpc StreamEvents (StreamEventsRequest) returns (stream FleetEvent);
+}
+
+message Empty {}
+
+message HealthResponse {
+  bool ok = 1;
+  string version = 2;
+  int32 active_bots = 3;
+}
+
+message BotIdRequest {
+  string bot_id = 1;
+}
+
+message ConnectBotRequest {
+  string bot_id = 1;
+  string host = 2;
+  int32 port = 3;
+  string username = 4;
+  string version = 5;
+  string auth = 6;
+  string proxy_uri = 7;
+}
+
+message BotSummary {
+  string bot_id = 1;
+  string epoch = 2;
+  string version = 3;
+  string state = 4;
+  string protocol_state = 5;
+  bool quarantined = 6;
+}
+
+message ListBotsResponse {
+  repeated BotSummary bots = 1;
+}
+
+message SendChatRequest {
+  string bot_id = 1;
+  string message = 2;
+}
+
+message SubmitTaskRequest {
+  string bot_id = 1;
+  string file_url = 2;
+  string export_name = 3;
+  string args_json = 4;
+}
+
+message AckResponse {
+  bool ok = 1;
+  string detail = 2;
+}
+
+message JsonPayload {
+  string json = 1;
+}
+
+message MetricsResponse {
+  string prometheus_text = 1;
+}
+
+message StreamEventsRequest {
+  repeated string topics = 1;
+}
+
+message FleetEvent {
+  string topic = 1;
+  string bot_id = 2;
+  int64 timestamp_ms = 3;
+  string payload_json = 4;
+}

@@ -1,5 +1,5 @@
 export const PACKAGE_NAME = 'mineflayer-lite' as const
-export const PACKAGE_VERSION = '1.0.0' as const
+export const PACKAGE_VERSION = '2.0.0' as const
 
 export * from './core/types.js'
 export * from './core/errors.js'
@@ -62,6 +62,11 @@ export * from './cluster/cluster-pool.js'
 export * from './swarm/world-db.js'
 export * from './swarm/spatial-partitioner.js'
 export * from './swarm/swarm-brain.js'
+export * from './daemon/auth.js'
+export * from './daemon/ws-hub.js'
+export * from './daemon/grpc-bridge.js'
+export * from './daemon/server.js'
+export * from './cli/top-view.js'
 export * from './tier2/protocol.js'
 export * from './tier2/sab-ring.js'
 export * from './tier2/launch-spec.js'

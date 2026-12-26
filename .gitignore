@@ -9,3 +9,5 @@ research/_probe/node_modules/
 coverage/
 *.log
 session-*.md
+__pycache__/
+*.pyc

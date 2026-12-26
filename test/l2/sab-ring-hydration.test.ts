@@ -40,7 +40,10 @@ for (const version of ['1.20.4', '1.21.4', '26.1'] as const) {
       })
 
       try {
-        await delay(140)
+        const spawnDeadline = Date.now() + 5000
+        while (Date.now() < spawnDeadline && !bot.controlPlane.getAuthoritativePose()) {
+          await delay(25)
+        }
         // Generation 1 over tiny 64 KiB SAB ring (forces wrap-around + fallback!)
         const h1 = await bot.hydrate({
           transportMode: 'sab-ring',
@@ -94,7 +97,10 @@ test('V10 L2 (Review Focus #7): Worker exit & infinite-loop crash during sab-rin
     })
 
     try {
-      await delay(120)
+      const spawnDeadline = Date.now() + 5000
+      while (Date.now() < spawnDeadline && !bot.controlPlane.getAuthoritativePose()) {
+        await delay(25)
+      }
       // 1. Sudden process.exit(1) while hydrated on sab-ring
       const h1 = await bot.hydrate({ transportMode: 'sab-ring', sabRingBytes: 65536 })
       await assert.rejects(() => h1.runTask(exitWorkerRef, {}).result)
