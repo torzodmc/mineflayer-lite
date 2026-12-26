@@ -12,6 +12,8 @@ import { parseProxyUri, type ParsedProxyUri } from './proxy-uri.js'
 import { planConnectionTargets, type SrvRecord } from './srv-planner.js'
 import { createNmpProxyConnector } from './raw-tunnel.js'
 import { createIsolatedAuthContext, type IsolatedAuthContext } from './auth-router.js'
+import type { EncryptedTokenVault } from './token-vault.js'
+import type { GlobalAuthPacer } from './auth-pacer.js'
 
 export type ConnectPhase =
   | 'dns-or-proxy-connecting'
@@ -32,6 +34,9 @@ export interface SupervisorOptions {
   readonly accountKey?: string
   readonly baseProfilesDir?: string
   readonly proxyUri?: string
+  readonly proxy?: ParsedProxyUri
+  readonly tokenVault?: EncryptedTokenVault
+  readonly authPacer?: GlobalAuthPacer
   readonly directFallbackPolicy?: 'never' | 'explicit-allow'
   readonly connectTimeoutMs?: number
   readonly allowSrv?: boolean
@@ -76,7 +81,7 @@ export class ConnectionSupervisor {
 
   constructor(options: SupervisorOptions) {
     this.options = options
-    this.proxy = options.proxyUri ? parseProxyUri(options.proxyUri) : undefined
+    this.proxy = options.proxy ?? (options.proxyUri ? parseProxyUri(options.proxyUri) : undefined)
     this.cookieStore = options.cookieStore ?? new MemoryTransferCookieStore()
   }
 
@@ -182,6 +187,8 @@ export class ConnectionSupervisor {
       proxy: this.proxy,
       directFallbackPolicy: this.options.directFallbackPolicy,
       timeoutMs,
+      tokenVault: this.options.tokenVault,
+      authPacer: this.options.authPacer,
     })
     this.activeAuthCtx = authContext
 

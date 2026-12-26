@@ -9,6 +9,8 @@ import { ProxyAgent } from 'proxy-agent'
 import { ConnectError } from '../core/errors.js'
 import type { ParsedProxyUri } from './proxy-uri.js'
 import { createRawTunnelSocket } from './raw-tunnel.js'
+import type { EncryptedTokenVault } from './token-vault.js'
+import type { GlobalAuthPacer } from './auth-pacer.js'
 
 export interface AuthRouteConfig {
   readonly auth: 'offline' | 'microsoft' | 'mojang'
@@ -17,13 +19,18 @@ export interface AuthRouteConfig {
   readonly proxy?: ParsedProxyUri
   readonly directFallbackPolicy?: 'never' | 'explicit-allow'
   readonly timeoutMs?: number
+  readonly tokenVault?: EncryptedTokenVault
+  readonly authPacer?: GlobalAuthPacer
 }
 
 export interface IsolatedAuthContext {
   readonly profilesFolder: string
   readonly httpAgent?: ProxyAgent
   readonly fetchImpl: typeof fetch
+  readonly tokenVault?: EncryptedTokenVault
+  readonly authPacer?: GlobalAuthPacer
   withCacheLock<T>(fn: () => Promise<T>): Promise<T>
+  scheduleAuthRefresh<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T>
   dispose(): Promise<void>
 }
 
@@ -182,7 +189,11 @@ export async function createIsolatedAuthContext(config: AuthRouteConfig): Promis
     profilesFolder,
     httpAgent,
     fetchImpl,
+    tokenVault: config.tokenVault,
+    authPacer: config.authPacer,
     withCacheLock: <T>(fn: () => Promise<T>) => runWithAccountLock(profilesFolder, fn),
+    scheduleAuthRefresh: <T>(fn: () => Promise<T>, signal?: AbortSignal) =>
+      config.authPacer ? config.authPacer.schedule(config.accountKey, fn, signal) : fn(),
     async dispose(): Promise<void> {
       httpAgent?.destroy()
     },

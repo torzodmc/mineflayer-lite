@@ -43,6 +43,14 @@ import {
 import type { SlotHashAdapter } from '../tier1/hashed-slot.js'
 import { ConnectionSupervisor } from '../transport/connection-supervisor.js'
 import type { SrvRecord } from '../transport/srv-planner.js'
+import type { ProxyLease, ProxyPoolManager, ProxyFailureKind } from '../transport/proxy-pool.js'
+import type { EncryptedTokenVault } from '../transport/token-vault.js'
+import type { GlobalAuthPacer } from '../transport/auth-pacer.js'
+import {
+  TransferCoordinator,
+  type TransferEvent,
+  type TransferTarget,
+} from '../transport/transfer-coordinator.js'
 import {
   HandoffManager,
   type HydrateOptions,
@@ -59,6 +67,7 @@ export type LiteBotEvent =
   | { readonly type: 'memoryPressure'; readonly usage: MemoryCost; readonly limits: MemoryCost }
   | { readonly type: 'moduleError'; readonly mountId?: string; readonly error: OperationalError }
   | { readonly type: 'error'; readonly error: OperationalError; readonly fatal: boolean }
+  | { readonly type: 'transfer'; readonly transfer: TransferEvent }
   | { readonly type: 'disconnected'; readonly reason: unknown; readonly errors: readonly OperationalError[] }
 
 export interface LiteBotEvents {
@@ -78,6 +87,11 @@ export interface ConnectOptions {
   readonly accountKey?: string
   readonly baseProfilesDir?: string
   readonly proxyUri?: string
+  readonly proxyPool?: ProxyPoolManager
+  readonly tokenVault?: EncryptedTokenVault
+  readonly authPacer?: GlobalAuthPacer
+  readonly autoTransfer?: boolean
+  readonly onTransfer?: (ev: TransferEvent) => void
   readonly directFallbackPolicy?: 'never' | 'explicit-allow'
   readonly allowSrv?: boolean
   readonly resolveSrv?: (name: string) => Promise<SrvRecord[]>
@@ -128,7 +142,9 @@ export interface LiteBot {
   readonly scopeManager: ScopeManager
   readonly handoff: HandoffManager
   readonly flightRecorder?: FlightRecorder
+  readonly transferCoordinator: TransferCoordinator
   readonly quarantineReason: QuarantineReason | null
+  transferTo(target: TransferTarget, opts?: { readonly rehydrateAfter?: boolean }): Promise<TransferEvent>
   respawn(options?: { signal?: AbortSignal }): Promise<WriteReceipt>
   intercept(options: InterceptOptions): Promise<MountHandle<InterceptorHandle>>
   mount<M>(module: Tier1Module<M>, options?: MountOptions): Promise<MountHandle<M>>
@@ -154,21 +170,33 @@ const MODULE_ALLOWED_PACKETS: Record<string, ReadonlySet<string>> = {
 
 export class LiteBotImpl implements LiteBot {
   readonly botId: string
-  readonly epoch: EpochId
   readonly version: string
-  readonly client: ScopedClientProxy
-  readonly recorder: PassiveStateRecorder
-  readonly arbiter: WriteArbiter
-  readonly controlPlane: Tier0ControlPlane
-  readonly chatService: Tier0ChatService
-  readonly scopeManager: ScopeManager
-  readonly handoff: HandoffManager
-  readonly flightRecorder?: FlightRecorder
+  readonly transferCoordinator: TransferCoordinator
 
-  private readonly rawClient: LiteNmpClientInstance
+  private _epoch: EpochId
+  private _client!: ScopedClientProxy
+  private _recorder: PassiveStateRecorder
+  private _arbiter: WriteArbiter
+  private _controlPlane: Tier0ControlPlane
+  private _chatService: Tier0ChatService
+  private _scopeManager!: ScopeManager
+  private _handoff!: HandoffManager
+  private _flightRecorder?: FlightRecorder
+
+  private rawClient: LiteNmpClientInstance
   private readonly supervisor: ConnectionSupervisor
   private readonly ledger: MemoryLedger
   private readonly baseReservation: ReturnType<MemoryLedger['reserve']>
+  private readonly connectOptions: ConnectOptions
+  private readonly getLatestAttachedTier0: () => {
+    recorder: PassiveStateRecorder
+    arbiter: WriteArbiter
+    controlPlane: Tier0ControlPlane
+    chatService: Tier0ChatService
+    flightRecorder?: FlightRecorder
+    selfEntityId: number
+  } | null
+  private readonly proxyLease?: ProxyLease
   private readonly eventListeners = new Map<LiteBotEvent['type'], Set<(ev: LiteBotEvent) => void>>()
   private readonly errors: OperationalError[] = []
 
@@ -200,20 +228,32 @@ export class LiteBotImpl implements LiteBot {
     chatService: Tier0ChatService
     flightRecorder?: FlightRecorder
     earlySelfEntityId: number
+    getLatestAttachedTier0: () => {
+      recorder: PassiveStateRecorder
+      arbiter: WriteArbiter
+      controlPlane: Tier0ControlPlane
+      chatService: Tier0ChatService
+      flightRecorder?: FlightRecorder
+      selfEntityId: number
+    } | null
+    proxyLease?: ProxyLease
   }) {
     this.botId = args.botId
-    this.epoch = args.epoch
+    this._epoch = args.epoch
     this.version = args.version
     this.rawClient = args.rawClient
     this.supervisor = args.supervisor
     this.ledger = args.ledger
     this.baseReservation = args.baseReservation
-    this.recorder = args.recorder
-    this.arbiter = args.arbiter
-    this.controlPlane = args.controlPlane
-    this.chatService = args.chatService
-    this.flightRecorder = args.flightRecorder
+    this.connectOptions = args.options
+    this._recorder = args.recorder
+    this._arbiter = args.arbiter
+    this._controlPlane = args.controlPlane
+    this._chatService = args.chatService
+    this._flightRecorder = args.flightRecorder
     this.selfEntityId = args.earlySelfEntityId
+    this.getLatestAttachedTier0 = args.getLatestAttachedTier0
+    this.proxyLease = args.proxyLease
 
     this.events = {
       on: (event, listener) => {
@@ -232,14 +272,72 @@ export class LiteBotImpl implements LiteBot {
       },
     }
 
-    this.scopeManager = new ScopeManager({
-      rawClient: this.rawClient,
-      arbiter: this.arbiter,
+    this.transferCoordinator = new TransferCoordinator({
+      getEpoch: () => this._epoch,
+      isTier2Active: () => this.lifecycle === 'ACTIVE_TIER2' || this.lifecycle === 'HYDRATING',
+      teardownTier2: async (reason) => {
+        if (this.handoffDriver) {
+          await this.handoffDriver
+            .dehydrate({ reason })
+            .catch(() => this.handoffDriver?.handlePhysicalDisconnect(reason))
+            .catch(() => {})
+        }
+      },
+      performTransportTransfer: async (target) => {
+        // Tear down old Tier 1 scopes & recorder BEFORE switching physical session
+        this._arbiter.markDisconnected()
+        await this._scopeManager.teardownAll('transfer')
+        this._controlPlane.dispose()
+        this._chatService.dispose()
+        await this._recorder.dispose().catch(() => {})
+
+        const nextSession = await this.supervisor.transferTo(target)
+        const nextT0 = this.getLatestAttachedTier0()
+        if (!nextT0) {
+          throw new OperationalError('Transfer succeeded without attached Tier 0 recorder', {
+            code: 'TRANSFER_STATE_ERROR',
+            botId: this.botId,
+          })
+        }
+        this._epoch = nextSession.epoch
+        this.rawClient = nextSession.client
+        this._recorder = nextT0.recorder
+        this._arbiter = nextT0.arbiter
+        this._controlPlane = nextT0.controlPlane
+        this._chatService = nextT0.chatService
+        this._flightRecorder = nextT0.flightRecorder
+        this.selfEntityId = nextT0.selfEntityId
+        this.bindSessionLayers()
+        this.setLifecycle('IDLE_TIER1', 'transfer')
+        await this.mountBuiltinTier1Modules()
+        return nextSession.epoch
+      },
+      rehydrateTier2: async () => {
+        await this.hydrate()
+      },
+      onTransferComplete: (ev) => {
+        this.emitDiag({ type: 'transfer', transfer: ev })
+        try {
+          this.connectOptions.onTransfer?.(ev)
+        } catch {
+          // isolate user callback
+        }
+      },
+    })
+
+    this.bindSessionLayers()
+  }
+
+  private bindSessionLayers(): void {
+    const boundClient = this.rawClient
+    this._scopeManager = new ScopeManager({
+      rawClient: boundClient,
+      arbiter: this._arbiter,
       ledger: this.ledger,
       botId: this.botId,
-      epoch: this.epoch,
-      getProtocolState: () => this.rawClient.state,
-      getCurrentSeq: () => this.rawClient.currentSeq,
+      epoch: this._epoch,
+      getProtocolState: () => boundClient.state,
+      getCurrentSeq: () => boundClient.currentSeq,
       onModuleError: (mountId, err) => {
         const opErr =
           err instanceof OperationalError
@@ -250,47 +348,158 @@ export class LiteBotImpl implements LiteBot {
       },
     })
 
-    const rootHandle = this.scopeManager.createRootScope()
-    this.client = rootHandle.module
+    const rootHandle = this._scopeManager.createRootScope()
+    this._client = rootHandle.module
 
-    this.handoff = new HandoffManager({
-      launchSpec: args.options.workerLaunchSpec,
+    this._handoff = new HandoffManager({
+      launchSpec: this.connectOptions.workerLaunchSpec,
       memoryLedger: this.ledger,
       botId: this.botId,
-      epoch: this.epoch,
+      epoch: this._epoch,
       version: this.version,
-      username: args.options.username,
-      rawClient: this.rawClient,
-      recorder: this.recorder,
-      arbiter: this.arbiter,
-      controlPlane: this.controlPlane,
-      chatService: this.chatService,
-      scopeManager: this.scopeManager,
+      username: this.connectOptions.username,
+      rawClient: boundClient,
+      recorder: this._recorder,
+      arbiter: this._arbiter,
+      controlPlane: this._controlPlane,
+      chatService: this._chatService,
+      scopeManager: this._scopeManager,
       onLifecycleChange: (next, reason) => this.setLifecycle(next, reason),
-      heartbeatIntervalMs: args.options.heartbeatIntervalMs,
-      heartbeatMissLimit: args.options.heartbeatMissLimit,
-      maxInFlightBytes: args.options.maxInFlightBytes,
-      crashCloseWindowPolicy: args.options.crashCloseWindowPolicy,
+      heartbeatIntervalMs: this.connectOptions.heartbeatIntervalMs,
+      heartbeatMissLimit: this.connectOptions.heartbeatMissLimit,
+      maxInFlightBytes: this.connectOptions.maxInFlightBytes,
+      crashCloseWindowPolicy: this.connectOptions.crashCloseWindowPolicy,
     })
-    this.handoffDriver = this.handoff
+    this.handoffDriver = this._handoff
 
-    this.rawClient.on('login', (p: { entityId?: number }) => {
-      if (typeof p?.entityId === 'number') this.selfEntityId = p.entityId
+    boundClient.on('login', (p: { entityId?: number }) => {
+      if (this.rawClient === boundClient && typeof p?.entityId === 'number') {
+        this.selfEntityId = p.entityId
+      }
     })
 
-    this.rawClient.on('end', (reason?: string) => {
+    boundClient.on('end', (reason?: string) => {
+      if (this.rawClient !== boundClient || this.transferCoordinator.isTransferring) return
       void this.handlePhysicalEnd(reason ?? 'socketClosed')
     })
 
-    this.rawClient.on('error', (err: Error) => {
+    boundClient.on('error', (err: Error) => {
+      if (this.rawClient !== boundClient) return
       const opErr = new OperationalError(err.message, { code: 'NMP_ERROR', botId: this.botId, cause: err })
       this.errors.push(opErr)
       this.emitDiag({ type: 'error', error: opErr, fatal: false })
     })
   }
 
+  private async mountBuiltinTier1Modules(): Promise<void> {
+    this.chatHandle = await this.mount(
+      createChatModule({
+        mode: 'delegate',
+        chatService: this._chatService,
+        getCurrentSeq: () => this.rawClient.currentSeq,
+        onMessage: this.connectOptions.onChat,
+      }),
+    )
+    this.chestHandle = await this.mount(createChestModule({ hashAdapter: this.connectOptions.hashAdapter }))
+    this.respawnHandle = await this.mount(createRespawnModule({ auto: this.connectOptions.autoRespawn ?? true }))
+    this.activityHandle = await this.mount(
+      createActivityModule({
+        getAuthoritativePose: () => this._controlPlane.getAuthoritativePose(),
+        getSelfEntityId: () => this.selfEntityId,
+      }),
+    )
+    this.uiHandle = await this.mount(createUiStateModule(), { coexistence: 'read-only' })
+    this.radarHandle = await this.mount(
+      createRadarModule({
+        getEntitySnapshot: () => this._recorder.entityRecorder.snapshot(),
+        getSelfPose: () => this._controlPlane.getAuthoritativePose(),
+        getSelfEntityId: () => this.selfEntityId,
+      }),
+      { coexistence: 'read-only' },
+    )
+  }
+
+  get epoch(): EpochId {
+    return this._epoch
+  }
+
+  get client(): ScopedClientProxy {
+    return this._client
+  }
+
+  get recorder(): PassiveStateRecorder {
+    return this._recorder
+  }
+
+  get arbiter(): WriteArbiter {
+    return this._arbiter
+  }
+
+  get controlPlane(): Tier0ControlPlane {
+    return this._controlPlane
+  }
+
+  get chatService(): Tier0ChatService {
+    return this._chatService
+  }
+
+  get scopeManager(): ScopeManager {
+    return this._scopeManager
+  }
+
+  get handoff(): HandoffManager {
+    return this._handoff
+  }
+
+  get flightRecorder(): FlightRecorder | undefined {
+    return this._flightRecorder
+  }
+
+  async transferTo(
+    target: TransferTarget,
+    opts?: { readonly rehydrateAfter?: boolean },
+  ): Promise<TransferEvent> {
+    return this.transferCoordinator.executeTransfer(target, opts)
+  }
+
+  private static classifyProxyFailure(err: unknown): ProxyFailureKind {
+    const msg = String(err instanceof Error ? `${err.message} ${err.cause ?? ''}` : err)
+    if (msg.includes('407') || msg.toLowerCase().includes('proxy auth')) return 'auth-407'
+    if (msg.toLowerCase().includes('timeout') || msg.includes('ETIMEDOUT')) return 'timeout'
+    return 'refused'
+  }
+
   static async connect(options: ConnectOptions, ledger: MemoryLedger = new MemoryLedger()): Promise<LiteBotImpl> {
     const botId = options.botId ?? `bot-${randomUUID().slice(0, 8)}`
+    const accountKey = options.accountKey ?? `${options.auth}:${options.username}`
+
+    if (options.proxyPool) {
+      const tried = new Set<string>()
+      while (true) {
+        const lease = options.proxyPool.acquire(accountKey, { excludeProxyIds: tried })
+        const t0 = performance.now()
+        try {
+          const bot = await LiteBotImpl.connectSingle(botId, options, ledger, lease)
+          options.proxyPool.reportSuccess(lease.proxyId, performance.now() - t0)
+          return bot
+        } catch (err) {
+          options.proxyPool.reportFailure(lease.proxyId, LiteBotImpl.classifyProxyFailure(err))
+          lease.release()
+          tried.add(lease.proxyId)
+          // Loop will acquire next healthy proxy or throw ProxyPoolExhaustedError fail-closed!
+        }
+      }
+    }
+
+    return LiteBotImpl.connectSingle(botId, options, ledger, undefined)
+  }
+
+  private static async connectSingle(
+    botId: string,
+    options: ConnectOptions,
+    ledger: MemoryLedger,
+    proxyLease: ProxyLease | undefined,
+  ): Promise<LiteBotImpl> {
     // Reserve base Tier 0 footprint before creating socket (research/06 §10.2)
     const baseReservation = ledger.reserve(botId, { modelBytes: 1024 * 1024, journalBytes: 256 * 1024 })
 
@@ -314,7 +523,10 @@ export class LiteBotImpl implements LiteBot {
       auth: options.auth,
       accountKey: options.accountKey,
       baseProfilesDir: options.baseProfilesDir,
-      proxyUri: options.proxyUri,
+      proxyUri: proxyLease ? undefined : options.proxyUri,
+      proxy: proxyLease?.proxy,
+      tokenVault: options.tokenVault,
+      authPacer: options.authPacer,
       directFallbackPolicy: options.directFallbackPolicy,
       allowSrv: options.allowSrv,
       resolveSrv: options.resolveSrv,
@@ -367,6 +579,13 @@ export class LiteBotImpl implements LiteBot {
           resourcePackPolicy: options.resourcePackPolicy,
           cookieStore: supervisor.cookieStore,
           tickIntervalMs: options.tickIntervalMs,
+          onTransferRequest: (target) => {
+            if (options.autoTransfer && boundBot) {
+              void boundBot.transferTo(target).catch((err) => {
+                boundBot?.handleRecorderError(err)
+              })
+            }
+          },
         })
         controlPlane.attach(rawClient, (name, params) => {
           arbiter.submitReserved(name, params, rawClient.currentSeq)
@@ -459,34 +678,12 @@ export class LiteBotImpl implements LiteBot {
         chatService: t0.chatService,
         flightRecorder: t0.flightRecorder,
         earlySelfEntityId: t0.selfEntityId,
+        getLatestAttachedTier0: () => activeTier0,
+        proxyLease,
       })
       boundBot = bot
 
-      bot.chatHandle = await bot.mount(
-        createChatModule({
-          mode: 'delegate',
-          chatService: bot.chatService,
-          getCurrentSeq: () => bot.rawClient.currentSeq,
-          onMessage: options.onChat,
-        }),
-      )
-      bot.chestHandle = await bot.mount(createChestModule({ hashAdapter: options.hashAdapter }))
-      bot.respawnHandle = await bot.mount(createRespawnModule({ auto: options.autoRespawn ?? true }))
-      bot.activityHandle = await bot.mount(
-        createActivityModule({
-          getAuthoritativePose: () => bot.controlPlane.getAuthoritativePose(),
-          getSelfEntityId: () => bot.selfEntityId,
-        }),
-      )
-      bot.uiHandle = await bot.mount(createUiStateModule(), { coexistence: 'read-only' })
-      bot.radarHandle = await bot.mount(
-        createRadarModule({
-          getEntitySnapshot: () => bot.recorder.entityRecorder.snapshot(),
-          getSelfPose: () => bot.controlPlane.getAuthoritativePose(),
-          getSelfEntityId: () => bot.selfEntityId,
-        }),
-        { coexistence: 'read-only' },
-      )
+      await bot.mountBuiltinTier1Modules()
 
       return bot
     } catch (err) {
@@ -627,6 +824,7 @@ export class LiteBotImpl implements LiteBot {
       this.chatService.dispose()
       await this.recorder.dispose().catch(() => {})
       await this.supervisor.disconnect(typeof reason === 'string' ? reason : 'disconnect')
+      this.proxyLease?.release()
       await this.baseReservation.release()
       if (this.lifecycle !== 'DISCONNECTED') {
         this.setLifecycle('DISCONNECTED', reason)

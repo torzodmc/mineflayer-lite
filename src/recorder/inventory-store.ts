@@ -262,6 +262,21 @@ export class InventoryRecorder {
     }
   }
 
+  reset(): void {
+    this.playerWindow = createEmptyWindow(0)
+    this.activeWindow = undefined
+    this.lastClosedWindow = undefined
+    this.earlyWindowItems.clear()
+    this.globalStateId = 0
+    this.useItemSequence = 0
+    this.effectiveSelectedSlot = null
+    this.lastServerSelectedSlot = null
+    this.pendingClicks.length = 0
+    this.pendingInteractions.length = 0
+    for (const k of Object.keys(this.cooldowns)) delete this.cooldowns[k]
+    this.predictionOverlay.length = 0
+  }
+
   snapshot(): InventoryState {
     const cloneWin = (w: WindowState): WindowState => ({
       ...w,

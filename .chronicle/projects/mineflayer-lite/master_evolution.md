@@ -216,10 +216,12 @@ Version 1 is a single research version, but its internal history is a sequence o
 | Content-addressed `SharedChunkPool` | V7 | ACTIVE | `SharedChunkPool` & `BotSharedChunkView` (`src/recorder/shared-chunk-store.ts`) deduplicate identical `map_chunk` payloads via SHA-256 across clustered bots with refcounting, pinned LRU eviction, and strictly isolated per-bot `orderedDeltas`. | Added in V7 (`V2-G02`); 50-bot benchmark measured 98.0% chunk payload deduplication (`25` unique bases across `1,250` column refs). |
 | `.mflite` Flight Recorder & offline replay | V7 | ACTIVE | Bounded ring-buffer `FlightRecorder` (`src/diagnostics/flight-recorder.ts`) with hard byte/entry caps, secret redaction, atomic gzipped SHA-256 `.mflite` dumps, and deterministic `replayFlightIntoVirtualClient` (`src/diagnostics/flight-replay.ts`). | Added in V7 (`V2-G03`) for offline post-mortem debugging of kicks and desyncs. |
 | Expanded Tier 1 Native Modules (`ui-state`, `radar`, `merchant`, `anvil`, `sign-book`, `micro-auto`) | V8 | ACTIVE | Zero-Mineflayer Tier 1 modules (`src/tier1/modules/{ui-state,radar,merchant,anvil,sign-book,micro-auto}.ts`); `bot.ui` and `bot.radar` mount read-only by default (live during `ACTIVE_TIER2`); merchant/anvil route clicks through `SlotHashAdapter`; `ScopedClientProxyImpl.resume()` clones listener arrays cleanly before re-binding. | Added in V8 (`V2-G04`), verified across `1.20.4`, `1.21.4`, and `26.1`. |
+| Fleet Proxy Pool, AES-256-GCM Token Vault, Auth Pacer & Auto `U9` Transfer | V9 | ACTIVE | `ProxyPoolManager` (`src/transport/proxy-pool.ts`, fail-closed sticky health-scored rotation), `EncryptedTokenVault` (AES-256-GCM) & `GlobalAuthPacer` (`src/transport/{token-vault,auth-pacer}.ts`), and `TransferCoordinator` (`src/transport/transfer-coordinator.ts`) wired into `LiteBot` for mid-Tier-2 automatic intent-3 transfers preserving `TransferCookieStore`. | Added in V9 (`V2-G05`, `U9`). |
 
 ---
 
 ## 5. Comprehensive Version Progression Log
+
 
 
 
@@ -305,8 +307,15 @@ Version 1 is a single research version, but its internal history is a sequence o
 **Created:** 2026-12-27 | **Completed:** 2026-12-27  
 **Deliverables:** `src/tier1/modules/{ui-state,radar,merchant,anvil,sign-book,micro-auto}.ts`, read-only `bot.ui` & `bot.radar` wired into `LiteBot`, lightweight UI/entity control whitelist entries in `PreProtodefRouter`, and `ScopedClientProxyImpl.resume()` listener array snapshot fix.  
 **Verification:** `npm run build && npm run typecheck && npm test` **90/90 PASS, 0 FAIL, 0 SKIPPED** (81 V7 + 9 V8 L1/L2 tests covering `V2-G04` across `1.20.4`, `1.21.4`, and `26.1`).
+
+### Version 9 (`v1.3.0`) — Fleet Proxy Pool, Encrypted Auth Vault & Automatic `transfer` (`U9`) (`completed`)
+
+**Created:** 2026-12-27 | **Completed:** 2026-12-27  
+**Deliverables:** `src/transport/{proxy-pool,token-vault,auth-pacer,transfer-coordinator}.ts`, `AuthRouter`/`ConnectionSupervisor`/`LiteBotImpl` integration (`proxyPool` rotation, `autoTransfer`, `bot.transferTo()`), `InventoryRecorder.reset()`, `PassiveStateRecorder.resetForTransfer()`.  
+**Verification:** `npm run build && npm run typecheck && npm test` **94/94 PASS, 0 FAIL, 0 SKIPPED** (90 V8 + 4 V9 L1/L2 tests covering `V2-G05` & `U9`).
 - **Version 7** (2026-12-26): Completed. (Active development advanced to Version 8).
 - **Version 8** (2026-12-26): Completed. (Active development advanced to Version 9).
+- **Version 9** (2026-12-26): Completed. (Active development advanced to Version 10).
 
 ---
 

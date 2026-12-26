@@ -244,6 +244,34 @@ export class PassiveStateRecorder {
     }
   }
 
+  /**
+   * Wipes world chunks, entities, inventory, and keyed state for a server transfer (`U9`)
+   * while preserving stored cookies across the epoch transition.
+   */
+  async resetForTransfer(newEpoch: EpochId): Promise<void> {
+    await this.pendingChunkMutations.catch(() => {})
+    const preservedCookies = { ...this.configuration.cookies }
+    const preservedCookieJournal = [...this.configuration.cookieJournal]
+    await this.chunkStore.resetDimension(this.currentDimension)
+    this.entityRecorder.resetAll()
+    this.inventoryRecorder.reset()
+    this.singletons = this.freshSingletons()
+    this.keyed = this.freshKeyed()
+    this.configuration = this.freshConfig(0)
+    this.configuration.cookies = preservedCookies
+    this.configuration.cookieJournal = preservedCookieJournal
+    this.respawnJournal = []
+    this.worldCrossDeltas = []
+    this.resets.push({
+      seq: this.currentSeq,
+      kind: 'transfer',
+      connectionEpoch: newEpoch,
+      configurationGeneration: 0,
+      playGeneration: 0,
+      dimensionGeneration: 0,
+    })
+  }
+
   recordStateTransition(from: ProtocolState | undefined, to: ProtocolState, seq: Seq): void {
     this.currentSeq = seq
     if (to === 'login' || to === 'configuration' || to === 'play') {
