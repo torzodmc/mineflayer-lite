@@ -148,7 +148,18 @@ export interface MountHandle<M = unknown> {
   unmount(reason?: unknown): Promise<MountReport>
 }
 
-export type BuiltinModuleId = 'chat' | 'chest' | 'respawn' | 'activity' | 'interceptor'
+export type BuiltinModuleId =
+  | 'chat'
+  | 'chest'
+  | 'respawn'
+  | 'activity'
+  | 'interceptor'
+  | 'ui-state'
+  | 'radar'
+  | 'merchant'
+  | 'anvil'
+  | 'sign-book'
+  | 'micro-auto'
 
 export interface Tier1ModuleContext {
   readonly botId: string

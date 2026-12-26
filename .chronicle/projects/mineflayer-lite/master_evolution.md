@@ -215,10 +215,12 @@ Version 1 is a single research version, but its internal history is a sequence o
 | Outbound token-bucket rate limiter & pacing | V7 | ACTIVE | `OutboundRateLimiter` (`src/tier0/rate-limiter.ts`) wired into `WriteArbiter.submitApplication` strictly after state/lease fencing with unconditional `RESERVED_PACKETS` Tier 0 liveness bypass; `planSmoothLookPath` & `samplePacedDelayMs` (`src/tier1/pacing.ts`). | Added in V7 (`V2-G01`) to protect fleets from outbound bursts without ever starving keep-alive/tick liveness. |
 | Content-addressed `SharedChunkPool` | V7 | ACTIVE | `SharedChunkPool` & `BotSharedChunkView` (`src/recorder/shared-chunk-store.ts`) deduplicate identical `map_chunk` payloads via SHA-256 across clustered bots with refcounting, pinned LRU eviction, and strictly isolated per-bot `orderedDeltas`. | Added in V7 (`V2-G02`); 50-bot benchmark measured 98.0% chunk payload deduplication (`25` unique bases across `1,250` column refs). |
 | `.mflite` Flight Recorder & offline replay | V7 | ACTIVE | Bounded ring-buffer `FlightRecorder` (`src/diagnostics/flight-recorder.ts`) with hard byte/entry caps, secret redaction, atomic gzipped SHA-256 `.mflite` dumps, and deterministic `replayFlightIntoVirtualClient` (`src/diagnostics/flight-replay.ts`). | Added in V7 (`V2-G03`) for offline post-mortem debugging of kicks and desyncs. |
+| Expanded Tier 1 Native Modules (`ui-state`, `radar`, `merchant`, `anvil`, `sign-book`, `micro-auto`) | V8 | ACTIVE | Zero-Mineflayer Tier 1 modules (`src/tier1/modules/{ui-state,radar,merchant,anvil,sign-book,micro-auto}.ts`); `bot.ui` and `bot.radar` mount read-only by default (live during `ACTIVE_TIER2`); merchant/anvil route clicks through `SlotHashAdapter`; `ScopedClientProxyImpl.resume()` clones listener arrays cleanly before re-binding. | Added in V8 (`V2-G04`), verified across `1.20.4`, `1.21.4`, and `26.1`. |
 
 ---
 
 ## 5. Comprehensive Version Progression Log
+
 
 
 
@@ -297,7 +299,14 @@ Version 1 is a single research version, but its internal history is a sequence o
 **Created:** 2026-12-26 | **Completed:** 2026-12-27  
 **Deliverables:** `src/tier0/rate-limiter.ts` (`OutboundRateLimiter`, liveness-exempt), `src/tier1/pacing.ts`, `src/recorder/shared-chunk-store.ts` (`SharedChunkPool` with SHA-256 dedup & isolated per-bot deltas), `src/diagnostics/{flight-recorder,flight-replay}.ts` (`.mflite` bounded ring dumps + offline replay), `scripts/benchmark-shared-chunks.mjs`, `benchmarks/v7-shared-chunk-report.md`.  
 **Verification:** `npm run build && npm run typecheck && npm test` **81/81 PASS** (76 `v1.0.0` + 5 V7 L1/L2 tests covering `V2-G01`–`V2-G03`); 50-bot benchmark achieved 98.0% chunk deduplication (`25` unique bases across `1,250` column refs).
+
+### Version 8 (`v1.2.0`) — Expanded Tier 1 Native Protocol Modules (`completed`)
+
+**Created:** 2026-12-27 | **Completed:** 2026-12-27  
+**Deliverables:** `src/tier1/modules/{ui-state,radar,merchant,anvil,sign-book,micro-auto}.ts`, read-only `bot.ui` & `bot.radar` wired into `LiteBot`, lightweight UI/entity control whitelist entries in `PreProtodefRouter`, and `ScopedClientProxyImpl.resume()` listener array snapshot fix.  
+**Verification:** `npm run build && npm run typecheck && npm test` **90/90 PASS, 0 FAIL, 0 SKIPPED** (81 V7 + 9 V8 L1/L2 tests covering `V2-G04` across `1.20.4`, `1.21.4`, and `26.1`).
 - **Version 7** (2026-12-26): Completed. (Active development advanced to Version 8).
+- **Version 8** (2026-12-26): Completed. (Active development advanced to Version 9).
 
 ---
 

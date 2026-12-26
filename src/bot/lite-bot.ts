@@ -33,6 +33,8 @@ import { createChatModule, type ChatCapability, type LiteChatEvent } from '../ti
 import { createChestModule, type ChestCapability } from '../tier1/modules/chest.js'
 import { createRespawnModule, type RespawnCapability } from '../tier1/modules/respawn.js'
 import { createActivityModule, type ActivityCapability } from '../tier1/modules/activity.js'
+import { createUiStateModule, type UiStateCapability } from '../tier1/modules/ui-state.js'
+import { createRadarModule, type RadarCapability } from '../tier1/modules/radar.js'
 import {
   createInterceptorModule,
   type InterceptorHandle,
@@ -117,6 +119,8 @@ export interface LiteBot {
   readonly chat: ChatCapability
   readonly chest: ChestCapability
   readonly activity: ActivityCapability
+  readonly ui: UiStateCapability
+  readonly radar: RadarCapability
   readonly recorder: PassiveStateRecorder
   readonly arbiter: WriteArbiter
   readonly controlPlane: Tier0ControlPlane
@@ -140,6 +144,12 @@ const MODULE_ALLOWED_PACKETS: Record<string, ReadonlySet<string>> = {
   respawn: new Set(['client_command']),
   activity: new Set(['look', 'arm_animation', 'entity_action', 'player_input']),
   interceptor: new Set(),
+  'ui-state': new Set(),
+  radar: new Set(),
+  merchant: new Set(['select_trade', 'window_click', 'close_window']),
+  anvil: new Set(['name_item', 'window_click', 'close_window']),
+  'sign-book': new Set(['update_sign']),
+  'micro-auto': new Set(['held_item_slot', 'use_item']),
 }
 
 export class LiteBotImpl implements LiteBot {
@@ -167,6 +177,8 @@ export class LiteBotImpl implements LiteBot {
   private chestHandle!: MountHandle<ChestCapability>
   private respawnHandle!: MountHandle<RespawnCapability>
   private activityHandle!: MountHandle<ActivityCapability>
+  private uiHandle!: MountHandle<UiStateCapability>
+  private radarHandle!: MountHandle<RadarCapability>
   private handoffDriver: Tier2HandoffDriver | null = null
   private disconnectPromise: Promise<void> | null = null
   private selfEntityId = 0
@@ -466,6 +478,15 @@ export class LiteBotImpl implements LiteBot {
           getSelfEntityId: () => bot.selfEntityId,
         }),
       )
+      bot.uiHandle = await bot.mount(createUiStateModule(), { coexistence: 'read-only' })
+      bot.radarHandle = await bot.mount(
+        createRadarModule({
+          getEntitySnapshot: () => bot.recorder.entityRecorder.snapshot(),
+          getSelfPose: () => bot.controlPlane.getAuthoritativePose(),
+          getSelfEntityId: () => bot.selfEntityId,
+        }),
+        { coexistence: 'read-only' },
+      )
 
       return bot
     } catch (err) {
@@ -502,6 +523,14 @@ export class LiteBotImpl implements LiteBot {
 
   get activity(): ActivityCapability {
     return this.activityHandle.module
+  }
+
+  get ui(): UiStateCapability {
+    return this.uiHandle.module
+  }
+
+  get radar(): RadarCapability {
+    return this.radarHandle.module
   }
 
   setLifecycle(next: BotLifecycle, reason?: unknown): void {

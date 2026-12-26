@@ -652,7 +652,7 @@ export class ScopedClientProxyImpl implements ScopedClientProxy {
     this.currentState = 'MOUNTED'
     // Re-bind active listener wrappers to new generation so listeners registered before pause continue cleanly
     // while stale closures captured from previous generations stay suppressed (U02).
-    const snapshotEntries = Array.from(this.listenerMap.entries())
+    const snapshotEntries = Array.from(this.listenerMap.entries(), ([ev, recs]) => [ev, [...recs]] as const)
     this.removeAllListeners()
     for (const [ev, records] of snapshotEntries) {
       for (const rec of records) {
