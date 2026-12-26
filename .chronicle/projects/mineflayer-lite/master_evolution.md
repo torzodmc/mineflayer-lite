@@ -220,10 +220,14 @@ Version 1 is a single research version, but its internal history is a sequence o
 | Lock-Free `SharedArrayBuffer` SPSC Ring Bridge (`Option A**`) | V10 | ACTIVE | `SabRingProducer` & `SabRingConsumer` (`src/tier2/sab-ring.ts`) wired as opt-in `transportMode: 'sab-ring'` in `HandoffManager` & `worker-entry.ts` with `outSeq` fence ordering (`fenceSeq < env.seq`), oversize/full `MessagePort` fallback, and crash-safe `close()`. | Added in V10 (`V2-G06`), verified across `1.20.4`, `1.21.4`, `26.1` + crash tests. |
 | Pluggable `NativeAccelerator` & Optional Rust `napi-rs` Crate | V10 | ACTIVE | `src/native/accelerator.ts` (pure-JS fallback + `MFLITE_DISABLE_NATIVE=1` + RFC 3720 self-check) wired into `HashedSlot` CRC32C & `SharedChunkPool` SHA-256; optional Rust workspace in `native/` + differential L3 parity test. | Added in V10 (`V2-G07`), keeping zero mandatory native compile deps for core install. |
 | L3 Multi-Server Orchestrator, Complex `HashedSlot` Codecs, Plugin Pack & Protocol Drift Guard | V11 | ACTIVE | Offline `scripts/l3-provision.mjs` + `docker-compose.l3.yml` + `kat-capture.ts`; provenance-tagged complex `HashedSlot` codecs (`src/tier1/hashed-slot-codecs.ts`, fail-closed by default); 7-plugin teardown adapters (`src/tier2/plugin-adapters/*`); `scripts/protocol-drift-guard.mjs` (`npm run check:drift`) + `docs/upstream-nmp-patch.diff`. | Added in V11 (`V2-G08`, `V2-G09`). |
+| Prometheus/OTel `MetricsRegistry` | V12 | ACTIVE | Zero-dep `MetricsRegistry` (`src/observability/metrics.ts`) with Prometheus 0.0.4 exposition, escaped labels, cumulative histograms, process memory metrics, and OTel `MetricsSink` hook wired into `LiteBot`, `BotPool`, and `ClusterPool`. | Added in V12 (`V2-G10`). |
+| Multi-Process `ClusterPool` Sharding & Rolling OS-RSS Recycle | V12 | ACTIVE | `src/cluster/{shard-protocol,shard-host,cluster-pool}.ts` spawning isolated Node shard child processes with IPC routing, rolling OS-RSS shard exit/migration (`recycleShard`), `SIGKILL` crash isolation, and zero-zombie process-tree cleanup. | Added in V12 (`V2-G11`), providing honest OS-level RSS reclamation across process boundaries. |
+| `node:sqlite` `SpatialWorldDb` & `SwarmBrain` Spatial Task DAG | V12 | ACTIVE | `src/swarm/{world-db,spatial-partitioner,swarm-brain}.ts` using native Node `node:sqlite` (`WAL`, `busy_timeout`, `BEGIN IMMEDIATE` TTL locks) + work-stealing DAG coordinator with strict `dependsOn` enforcement and failure recovery. | Added in V12 (`V2-G12`), zero native npm compile deps. |
 
 ---
 
 ## 5. Comprehensive Version Progression Log
+
 
 
 
@@ -330,11 +334,18 @@ Version 1 is a single research version, but its internal history is a sequence o
 **Created:** 2026-12-27 | **Completed:** 2026-12-27  
 **Deliverables:** `scripts/l3-provision.mjs`, `test/l3/{docker-compose.l3.yml,kat-capture.ts,server-runner.ts}`, `src/tier1/hashed-slot-codecs.ts`, `src/tier2/plugin-adapters/*`, `scripts/protocol-drift-guard.mjs` (`npm run check:drift`), `docs/upstream-nmp-patch.diff`.  
 **Verification:** `npm run check:drift` **PASS** across 12 MC versions; `npm test` **103/103 PASS**; `npm run test:l3` **3/3 PASS** (`NOT_PROVISIONED` explicit).
+
+### Version 12 (`v1.6.0`) — Multi-Process `ClusterPool`, Metrics, `node:sqlite` `WorldDB` & `SwarmBrain` (`completed`)
+
+**Created:** 2026-12-27 | **Completed:** 2026-12-27  
+**Deliverables:** `src/observability/metrics.ts`, `src/cluster/{shard-protocol,shard-host,cluster-pool}.ts`, `src/swarm/{world-db,spatial-partitioner,swarm-brain}.ts`.  
+**Verification:** `npm run build && npm run typecheck && npm test` **107/107 PASS, 0 FAIL, 0 SKIPPED** (103 V11 + 4 V12 L1/L2 tests covering `V2-G10`, `V2-G11`, `V2-G12`).
 - **Version 7** (2026-12-26): Completed. (Active development advanced to Version 8).
 - **Version 8** (2026-12-26): Completed. (Active development advanced to Version 9).
 - **Version 9** (2026-12-26): Completed. (Active development advanced to Version 10).
 - **Version 10** (2026-12-26): Completed. (Active development advanced to Version 11).
 - **Version 11** (2026-12-26): Completed. (Active development advanced to Version 12).
+- **Version 12** (2026-12-26): Completed. (Active development advanced to Version 13).
 
 ---
 

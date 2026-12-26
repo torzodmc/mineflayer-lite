@@ -17,6 +17,7 @@ import type {
 import type { ModuleRef } from '../tasks.js'
 import type { HydrateOptions, HydrationHandle, RunTaskOptions } from '../tier2/handoff-manager.js'
 import { SharedChunkPool, type SharedChunkPoolOptions } from '../recorder/shared-chunk-store.js'
+import type { MetricsRegistry } from '../observability/metrics.js'
 import { createLiteBot, type ConnectOptions, type LiteBot } from './lite-bot.js'
 
 export type QueueDiscipline = 'fifo' | 'priority'
@@ -33,6 +34,7 @@ export interface BotPoolOptions {
   readonly defaultWorkerIdleTtlMs?: number
   readonly memoryBudget?: MemoryBudget
   readonly sharedChunks?: SharedChunkPoolOptions | SharedChunkPool
+  readonly metrics?: MetricsRegistry
 }
 
 export interface SubmitPoolTaskOptions<A = unknown> {
@@ -66,6 +68,7 @@ export interface PoolCloseReport {
 export interface BotPool {
   readonly ledger: MemoryLedger
   readonly sharedChunkPool?: SharedChunkPool
+  readonly metrics?: MetricsRegistry
   readonly activeWorkerCount: number
   readonly queuedTaskCount: number
   connect(options: ConnectOptions): Promise<LiteBot>
@@ -112,6 +115,7 @@ interface ActiveWorkerSlot {
 export class BotPoolImpl implements BotPool {
   readonly ledger: MemoryLedger
   readonly sharedChunkPool?: SharedChunkPool
+  readonly metrics?: MetricsRegistry
   private readonly maxConcurrentWorkers: number
   private readonly maxConcurrentHydrations: number
   private readonly discipline: QueueDiscipline
@@ -142,6 +146,7 @@ export class BotPoolImpl implements BotPool {
     this.defaultBackpressure = options.defaultBackpressure ?? 'reject'
     this.defaultWorkerIdleTtlMs = options.defaultWorkerIdleTtlMs ?? 30000
     this.ledger = new MemoryLedger(options.memoryBudget)
+    this.metrics = options.metrics
     if (options.sharedChunks instanceof SharedChunkPool) {
       this.sharedChunkPool = options.sharedChunks
     } else if (options.sharedChunks) {
@@ -178,10 +183,12 @@ export class BotPoolImpl implements BotPool {
           ...options,
           botId,
           ...(sharedView ? { chunkStore: sharedView } : {}),
+          ...(this.metrics && !options.metrics ? { metrics: this.metrics } : {}),
         },
         this.ledger,
       )
       this.bots.set(bot.botId, bot)
+      this.metrics?.setGauge('mflite_bots_active', this.bots.size)
       return bot
     } catch (err) {
       await sharedView?.dispose()

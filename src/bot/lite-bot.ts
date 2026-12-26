@@ -25,6 +25,7 @@ import { WriteArbiter } from '../tier0/write-arbiter.js'
 import { OutboundRateLimiter, type OutboundRateLimitConfig } from '../tier0/rate-limiter.js'
 import { Tier0ChatService, type ChatSigningContext } from '../tier0/chat-service.js'
 import { FlightRecorder, type FlightRecorderOptions } from '../diagnostics/flight-recorder.js'
+import type { MetricsRegistry } from '../observability/metrics.js'
 import { PassiveStateRecorder } from '../recorder/state-recorder.js'
 import type { EntityRecordMode } from '../recorder/entity-store.js'
 import type { ChunkStore, ChunkStoreOptions } from '../recorder/types.js'
@@ -114,6 +115,7 @@ export interface ConnectOptions {
   readonly crashCloseWindowPolicy?: 'none' | 'close-once-if-owned'
   readonly rateLimit?: OutboundRateLimitConfig | OutboundRateLimiter
   readonly flightRecorder?: FlightRecorderOptions | FlightRecorder
+  readonly metrics?: MetricsRegistry
 }
 
 export interface Tier2HandoffDriver {
@@ -734,6 +736,10 @@ export class LiteBotImpl implements LiteBot {
     const prev = this.lifecycle
     if (prev === next) return
     this.lifecycle = next
+    this.connectOptions.metrics?.incCounter('mflite_bot_state_transitions_total', 1, {
+      from: prev,
+      to: next,
+    })
     this.emitDiag({ type: 'state', from: prev, to: next, reason })
   }
 
